@@ -54,9 +54,39 @@ Choose one of the two repository references or upload a front-facing person phot
 
 The former IDM-VTON setup relied on anonymous shared GPU capacity, passed a nested editor input through the client, and could mistake a generic URL in the response for a valid result. Several demo products referenced missing files and one bundled JPEG had corrupt scan data. The original reference bytes are still in `src/referenceModels.js`. The studio displays a losslessly saved PNG of the intact upper portion of the female reference. The local sample garment photos derive from the existing Unsplash catalog images. The folded shirt photo is cropped to a single shirt and tie. Items with missing placeholder assets are removed from the demo catalog, while Firestore inventory continues to load through the existing integration.
 
-Both [IDM-VTON](https://huggingface.co/spaces/yisol/IDM-VTON) and the FASHN showcase run on [Hugging Face ZeroGPU](https://huggingface.co/docs/hub/spaces-zerogpu). Live requests succeeded when capacity was available. The FASHN queue also returned an explicit anonymous quota-exhausted error. Signing in on Hugging Face gives access to the account's free allowance on its demo page. ReStyle's public integration is anonymous and has no API credential or paid fallback. For a presentation, **View a saved AI example** opens a previously generated IDM-VTON result using the male reference and Terracotta Bomber Jacket. It is available when the shared GPU is full and is labeled as a saved example.
+Both [IDM-VTON](https://huggingface.co/spaces/yisol/IDM-VTON) and the FASHN showcase run on [Hugging Face ZeroGPU](https://huggingface.co/docs/hub/spaces-zerogpu). Live requests succeeded when capacity was available. The FASHN queue also returned an explicit anonymous quota-exhausted error. Signing in on Hugging Face gives access to the account's free allowance on its demo page. ReStyle's public integration is anonymous and has no API credential or paid fallback. For a presentation, **View a saved AI example** opens a previously generated IDM-VTON result using the male reference and Terracotta Bomber Jacket. Selecting the male reference and Cream Knit Top also gives access to a previously generated FASHN result for that pair. Saved images are labeled with their inputs and model.
 
-[FASHN's Apache-2.0 implementation and checkpoints](https://github.com/fashn-AI/fashn-vton-1.5) can run without a subscription on an existing compatible GPU. Follow its weight download and local inference instructions to run the same model with `category="tops"`. Its weights require roughly 2 GB of downloads, plus pose and parser dependencies. CPU inference is supported upstream with float32, but its interactive latency was not verified here. The Vercel deployment serves the storefront and API routes. Inference runs on Hugging Face, and no dependable, unlimited free public GPU endpoint was verified.
+### Run try-on on your computer
+
+The studio can connect to the open-source FASHN model running on the same computer as your browser. It uses a loopback-only server and sends your person and garment photos to that server when local mode is selected. After the initial model downloads, inference can run offline. A CUDA GPU is faster. CPU generation can take several minutes and needs substantially more memory than the model file sizes. CPU mode uses a smaller image grid to reduce runtime. Pass `--cpu-full-resolution` to use the upstream resolution at a higher compute cost.
+
+Use Python 3.12 and run these commands in a terminal:
+
+```bash
+git clone https://github.com/fashn-AI/fashn-vton-1.5.git
+cd fashn-vton-1.5
+git checkout 194a30deb69ebf9acc445a13a8695a0d85aa16ea
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -e . fastapi uvicorn python-multipart
+```
+
+On a CPU-only computer, replace the CUDA packages. On a GPU computer, install PyTorch for your CUDA version per the [upstream setup instructions](https://github.com/fashn-AI/fashn-vton-1.5#local-installation).
+
+```bash
+python -m pip uninstall -y onnxruntime-gpu torch torchvision
+python -m pip install torch==2.8.0 torchvision==0.23.0 --index-url https://download.pytorch.org/whl/cpu
+python -m pip install onnxruntime
+```
+
+Download the weights and start the runner. The first setup downloads several gigabytes of weights and dependencies.
+
+```bash
+python scripts/download_weights.py --weights-dir ./weights
+python /path/to/ReStyle-AI/inference/local_tryon.py --weights ./weights
+```
+
+With the runner active, visit the [try-on studio](https://restyle-ai-gamma.vercel.app/studio) in a desktop browser on the same computer. Open **Run try-on on your computer**, select **Connect to local runner**, and allow local network access if prompted. When connected, generate as usual. To use a local checkout, start Vite at its default port 5173. The service listens at `127.0.0.1:7865` and accepts generation requests from the configured production origin and local Vite. Vercel serves the web app and its existing store APIs. Public live inference still relies on the Hugging Face shared GPU for visitors without a local runner.
 
 ## Run and test
 

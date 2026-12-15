@@ -1,6 +1,7 @@
 export const MODEL_PAGE = 'https://huggingface.co/spaces/fashn-ai/fashn-vton-1.5';
 const MODEL_ORIGIN = 'https://fashn-ai-fashn-vton-1-5.hf.space';
 const API = MODEL_ORIGIN + '/gradio_api';
+const LOCAL_API = 'http://127.0.0.1:7865';
 const SUPPORTED = new Set(['shirts', 'tops', 'jackets', 'blazers']);
 const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 export const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
@@ -19,7 +20,9 @@ export function validatePhoto(blob) {
 
 function modelError(status, detail = '') {
   if (status === 429 || /quota|zero.?gpu|rate limit|queue.*full/i.test(detail)) {
-    return new Error('The shared GPU has reached its usage limit. Try again later or open the model demo on Hugging Face.');
+    const error = new Error('The shared GPU has reached its usage limit. Try local inference or sign in to the model demo on Hugging Face.');
+    error.name = 'TryOnQuotaError';
+    return error;
   }
   if ([502, 503, 504].includes(status)) {
     return new Error('The model is temporarily unavailable. Wait a moment and try again.');
@@ -94,13 +97,61 @@ async function waitForResult(response, eventId, inputPaths, onStatus) {
   throw new Error('The model closed the queue before returning a try-on. Try again.');
 }
 
-export async function generateTryOn({ person, garment, photoType, signal, onStatus }) {
+async function localRequest(path, options) {
+  try {
+    return await fetch(LOCAL_API + path, { ...options, cache: 'no-store', credentials: 'omit' });
+  } catch (error) {
+    if (options.signal.aborted) throw options.signal.reason;
+    throw new Error('Could not connect to the ReStyle local runner. Start it on this computer and allow local network access if your browser asks.');
+  }
+}
+
+export async function checkLocalRunner(signal) {
+  const response = await localRequest('/health', { signal });
+  if (!response.ok) throw new Error('The ReStyle local runner is unavailable.');
+  const status = await response.json();
+  if (status.model !== 'fashn-vton-1.5') throw new Error('The ReStyle local runner is unavailable.');
+  return status;
+}
+
+async function readOutput(response, signal) {
+  const image = await response.blob();
+  if (!IMAGE_TYPES.has(image.type) || !image.size) {
+    throw new Error('The try-on image could not be downloaded. Try again.');
+  }
+  try {
+    const bitmap = await createImageBitmap(image);
+    bitmap.close();
+  } catch {
+    throw new Error('The model returned an unreadable image. Try again.');
+  }
+  signal.throwIfAborted();
+  return image;
+}
+
+export async function generateTryOn({ person, garment, photoType, signal, onStatus, local = false }) {
   onStatus('Checking both photographs…');
   const [personPhoto, garmentPhoto] = await Promise.all([
     loadPhoto(person, 'person', signal),
     loadPhoto(garment, 'garment', signal)
   ]);
   const photos = new FormData();
+  if (local) {
+    photos.append('person', personPhoto);
+    photos.append('garment', garmentPhoto);
+    photos.append('photo_type', photoType);
+    onStatus('Your computer is generating the try-on. CPU inference can take several minutes…');
+    const response = await localRequest('/try-on', {
+      method: 'POST', headers: { 'X-ReStyle-Local': '1' }, body: photos, signal
+    });
+    if (response.status === 409) throw new Error('The local runner is already generating an image. Try again when it finishes.');
+    if ([400, 413].includes(response.status)) {
+      const { detail } = await response.json();
+      throw new Error(detail);
+    }
+    if (!response.ok) throw new Error('The local model could not finish. Check the runner terminal and try again.');
+    return readOutput(response, signal);
+  }
   photos.append('files', personPhoto, 'person.' + personPhoto.type.split('/')[1]);
   photos.append('files', garmentPhoto, 'garment.' + garmentPhoto.type.split('/')[1]);
 
@@ -136,17 +187,5 @@ export async function generateTryOn({ person, garment, photoType, signal, onStat
   onStatus('Waiting for a turn on the shared GPU…');
   const events = await request(API + '/queue/data?session_hash=' + session, { signal });
   const result = await waitForResult(events, eventId, paths, onStatus);
-  const output = await request(result, { signal });
-  const image = await output.blob();
-  if (!IMAGE_TYPES.has(image.type) || !image.size) {
-    throw new Error('The try-on image could not be downloaded. Try again.');
-  }
-  try {
-    const bitmap = await createImageBitmap(image);
-    bitmap.close();
-  } catch {
-    throw new Error('The model returned an unreadable image. Try again.');
-  }
-  signal.throwIfAborted();
-  return image;
+  return readOutput(await request(result, { signal }), signal);
 }

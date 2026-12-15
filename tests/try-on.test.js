@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { products, updateShowcaseProduct } from '../src/catalog.js';
-import { canTryOn, readModelResult, validatePhoto } from '../src/tryOnService.js';
+import { canTryOn, checkLocalRunner, generateTryOn, readModelResult, validatePhoto } from '../src/tryOnService.js';
 
 const origin = 'https://fashn-ai-fashn-vton-1-5.hf.space';
 const person = '/tmp/gradio/person/person.jpeg';
@@ -50,4 +50,31 @@ test('photos must be nonempty supported image formats up to 8 MB', () => {
   assert.throws(() => validatePhoto(new Blob(['<svg/>'], { type: 'image/svg+xml' })), /JPG, PNG or WebP/);
   assert.throws(() => validatePhoto(new Blob([], { type: 'image/jpeg' })), /JPG, PNG or WebP/);
   assert.throws(() => validatePhoto(new Blob([new Uint8Array(8 * 1024 * 1024 + 1)], { type: 'image/png' })), /8 MB/);
+});
+
+
+test('local mode submits both photos only to the connected loopback runner', async t => {
+  const runner = 'http://127.0.0.1:7865';
+  const photo = new Blob(['test-image'], { type: 'image/png' });
+  const calls = t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(options.credentials, 'omit');
+    if (url === runner + '/health') {
+      return Response.json({ model: 'fashn-vton-1.5', device: 'cpu', busy: false });
+    }
+    assert.equal(url, runner + '/try-on');
+    assert.equal(options.headers['X-ReStyle-Local'], '1');
+    assert.equal(options.body.get('photo_type'), 'model');
+    assert.equal(options.body.get('person').size, photo.size);
+    assert.equal(options.body.get('garment').size, photo.size);
+    return new Response(new Blob(['test-output'], { type: 'image/webp' }));
+  });
+  globalThis.createImageBitmap = async () => ({ close() {} });
+  t.after(() => { delete globalThis.createImageBitmap; });
+  const signal = new AbortController().signal;
+  assert.equal((await checkLocalRunner(signal)).device, 'cpu');
+  const result = await generateTryOn({
+    person: photo, garment: photo, photoType: 'model', signal, onStatus: () => {}, local: true
+  });
+  assert.equal(result.type, 'image/webp');
+  assert.equal(calls.mock.callCount(), 2);
 });

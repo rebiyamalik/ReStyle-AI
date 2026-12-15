@@ -279,3 +279,6 @@
 .realtry-spinner{animation:realtry-spin 1s linear infinite}
 @keyframes realtry-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.realtry-spinner{animation:none}}
+.realtry-local{border-top:1px solid #dac8bd;margin-top:18px;padding-top:14px;font-size:12px;color:#664e59}
+.realtry-local summary{cursor:pointer;font-weight:700}
+.realtry-local>a{display:block;margin-top:12px;color:#793b54;text-decoration:underline}
