@@ -30,7 +30,7 @@ export default function RealTryOn({items=[],cart=[]}){
  const [error,setError]=useState('');
  const [busy,setBusy]=useState(false);
  const [status,setStatus]=useState('');
- const garments=useMemo(()=>[...new Map([...cart,...items].filter(p=>p&&SUPPORTED.has(p.category)).map(p=>[p.id,p])).values()],[cart,items]);
+ const garments=useMemo(()=>[...new Map([...cart,...items].filter(p=>p&&SUPPORTED.has(p.category)&&!(typeof p.image==='string'&&p.image.startsWith('/products/'))).map(p=>[p.id,p])).values()],[cart,items]);
  const active=garments.find(p=>p.id===chosen)||garments[0];
  function resetPerson(g){
   setGender(g);setPersonFile(null);setPersonURL(DEFAULT_MODELS[g]);setResult('');setError('');
@@ -88,7 +88,7 @@ export default function RealTryOn({items=[],cart=[]}){
     <label className="realtry-upload"><Upload size={17}/> Upload an exact garment photograph<input type="file" accept="image/png,image/jpeg,image/webp" onChange={uploadGarment}/></label>
     {garmentFile&&<div className="realtry-garment-upload"><img src={garmentURL} alt="Uploaded clothing"/><span>Using uploaded garment <button onClick={()=>{setGarmentFile(null);setGarmentURL('')}}>Remove</button></span></div>}
     <button className="pill wide" disabled={busy||!active} onClick={generate}><Sparkles size={17}/>{busy?'Generating…':'Generate realistic AI try-on'}</button>
-    <p className="sub">Dresses, jeans, trousers, jewellery, shoes and other accessories are intentionally excluded from try-on. They remain available for shopping. For missing product photos, upload the actual garment photograph above.</p>
+    <p className="sub">Dresses, jeans, trousers, jewellery, shoes and other accessories are intentionally excluded from try-on. They remain available for shopping. Products whose photos have not been uploaded to the website are temporarily hidden from the try-on list. You can still choose a supported listed garment and upload its exact photo above.</p>
    </aside>
    <div className="realtry-result">
     <p className="eyebrow">03 / GENERATED IMAGE</p><h3>{result?'Your generated outfit':'Realistic output appears here'}</h3>
