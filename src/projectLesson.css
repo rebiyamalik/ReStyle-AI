@@ -37,3 +37,34 @@
 .rs-cluster .rs-price{align-items:center;gap:12px;margin-top:9px}
 .rs-price .rs-meter i{transition:none}
 .rs-price .rs-meter{min-width:40px;height:6px}
+
+.rs-progress,.rs-track{background:#ffffff30;height:4px;border-radius:8px;margin:12px 0}
+.rs-progress i,.rs-track i{display:block;height:100%;background:#ffce99;border-radius:inherit;transition:width .65s ease}
+.rs-plot{border:1px solid #ffffff38;background:#240d202e;border-radius:16px;padding:15px;margin-top:18px;font-variant-numeric:tabular-nums}
+.rs-plot small{display:block;margin-top:10px}
+.rs-strip,.rs-strip>div,.rs-key{display:flex;gap:4px}
+.rs-strip{height:76px;margin:18px 0 10px;gap:7px}
+.rs-strip>div{align-items:end;transition:opacity .4s}
+.rs-strip i{flex:1;background:#ffd19f;border-radius:4px;transition:height .55s ease}
+.rs-strip>div:nth-child(even) i{background:#92e1c9}
+.rs-key{justify-content:space-between;flex-wrap:wrap;font-size:11px;color:#f2d7de}
+.rs-current{color:#fff;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.rs-track{position:relative;margin:24px 7px 14px}
+.rs-track:before,.rs-track b{position:absolute;content:"";height:16px;width:16px;border-radius:50%;background:#ffd19f;top:50%;transform:translate(-50%,-50%)}
+.rs-track b{background:#92e1c9;width:11px;height:11px;transition:left .65s ease}
+.rs-map{position:relative;margin:14px 0 4px 26px}
+.rs-lane,.rs-lane b,.rs-map i,.rs-lane span{position:absolute;transform:translate(-50%,-50%)}
+.rs-lane{left:50%;width:100%;height:1px;background:#ffffff40}
+.rs-lane span{left:-15px;font-size:11px}
+.rs-lane b{height:26px;width:3px;background:#ffce99;transition:left .85s;z-index:1}
+.rs-map i{height:9px;width:9px;border-radius:50%;background:#92e1c9;border:1px solid #164f48;transition:top .75s ease,left .75s ease,opacity .4s}
+@media(prefers-reduced-motion:no-preference){
+  .rs-lesson,.rs-board,.rs-result,.rs-plot{animation:rsReveal .48s ease both}
+  .rs-focus .rs-bits span,.rs-strip i,.rs-map i{animation:rsGrow .45s ease backwards}
+  .rs-tools button{transition:background .22s,transform .22s,color .22s}
+  .rs-tools button:hover:enabled{transform:translateY(-2px)}
+  .rs-tools button:active:enabled{transform:scale(.96)}
+  .rs-row.rs-focus b{animation:rsReveal .45s ease both}
+}
+@keyframes rsReveal{from{opacity:0;transform:translateY(8px)}}
+@keyframes rsGrow{from{scale:.25}}

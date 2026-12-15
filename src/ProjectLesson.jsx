@@ -27,6 +27,64 @@ function ProductSelect({label, items, item, choose}) {
   </select></label>;
 }
 
+function FeatureStrip({item, step}) {
+  const rows = groups(item);
+  const peak = Math.max(1, ...vector(item));
+  return <div className="rs-plot">
+    <strong>Building the feature vector</strong>
+    <div className="rs-strip" aria-hidden="true">
+      {rows.map(({bits,label},i)=><div key={label} style={{flex:bits.length,opacity:i > step ? 0.25 : 1}}>
+        {bits.map((v,j)=><i key={j} title={label+' · '+fmt(v)}
+          style={{height:i<=step ? Math.max(5,100*v/peak)+'%' : '5%',transitionDelay:j*35+'ms'}}/>)}
+      </div>)}
+    </div>
+    <div className="rs-key">{rows.map(({label,bits},i)=>
+      <span key={label} className={i===step?'rs-current':''}>{label} · {bits.length}</span>)}</div>
+    <small>{rows.slice(0,step+1).reduce((n,r)=>n+r.bits.length,0)} of {vector(item).length} coordinates encoded</small>
+  </div>;
+}
+
+function DistancePlot({rows,step,total}) {
+  const sum = rows.slice(0,step+1).reduce((n,r)=>n+r.square,0);
+  const end = total ? 100*Math.sqrt(sum/total) : 0;
+  return <div className="rs-plot">
+    <strong>{step===4?'Full distance':'Distance so far'} · {fmt(Math.sqrt(sum))}</strong>
+    <div className="rs-track" aria-hidden="true">
+      <i style={{width:end+'%'}}/>
+      <b style={{left:end+'%'}}/>
+    </div>
+    <div className="rs-key"><span>0</span><span>Full · {fmt(Math.sqrt(total))}</span></div>
+    <small key={step} className="rs-result">{total===0?'Identical vectors. Both points overlap.':
+      step===4?'All four contributions are included.':
+      rows[step].label+' adds '+fmt(rows[step].square)+' to the squared distance.'}</small>
+  </div>;
+}
+
+function PriceMap({frame,items,count}) {
+  const max = items.reduce((m,p)=>Math.max(m,p.price),1);
+  const left = price => 5+90*price/max+'%';
+  const top = group => (group+0.5)*100/count+'%';
+  const labels = frame.seeds ? items.map(p=>frame.seeds.indexOf(p.id)) : frame.labels;
+  return <div className="rs-plot">
+    <strong>Group membership by price</strong>
+    <div className="rs-map" style={{height:count*30}}>
+      {Array.from({length:count},(_,i)=>{
+        const group = items.filter((_,j)=>labels[j]===i);
+        const mean = group.length && group.reduce((s,p)=>s+Number(p.price),0)/group.length;
+        return <div className="rs-lane" key={i} style={{top:top(i)}}>
+          <span>G{i+1}</span>
+          {!!group.length && <b style={{left:left(mean)}} title={'Group '+(i+1)+' · '+money(Math.round(mean))}/>}
+        </div>;
+      })}
+      {items.map((p,j)=><i key={p.id} title={p.name+' · '+money(p.price)}
+        style={{left:left(p.price),top:labels[j]<0?'50%':top(labels[j]),opacity:labels[j]<0?0:1,
+          transitionDelay:(j%10)*24+'ms',marginTop:(j%3-1)*5+'px'}}/>)}
+    </div>
+    <div className="rs-key"><span>Rs. 0</span><span>{money(max)}</span></div>
+    <small>● {frame.seeds?'Starting product':'Product'}　│ Group mean price<br/>Rows show assignments from the full vector. Dots at similar prices may overlap.</small>
+  </div>;
+}
+
 function Encoding({item, step}) {
   const rows = groups(item);
   const row = rows[step];
@@ -34,8 +92,8 @@ function Encoding({item, step}) {
     {rows.map(({label,value,bits,options}, i) =>
       <div key={label} className={'rs-row '+(i === step ? 'rs-focus' : '')}>
         <span>{label}<b>{value}</b></span>
-        <div className="rs-bits">{bits.map((x,j) =>
-          <span key={j} title={options[j]} className={x ? 'rs-on' : ''}>{bits.length === 1 ? fmt(x) : x}</span>)}</div>
+        <div className="rs-bits" key={i===step?"active":"idle"}>{bits.map((x,j) =>
+          <span key={j} style={{animationDelay:j*40+"ms"}} title={options[j]} className={x ? 'rs-on' : ''}>{bits.length === 1 ? fmt(x) : x}</span>)}</div>
       </div>)}
     <p>{step === 3
       ? 'Price ÷ 4,000 = '+fmt(item.price/4000)+'. Dividing by a fixed amount keeps rupee values from overwhelming the binary features.'
@@ -44,10 +102,12 @@ function Encoding({item, step}) {
   </>;
 }
 
-function Geometry({item, other, step}) {
+function contributions(item, other) {
   const right = groups(other);
-  const rows = groups(item).map((r,i) => ({ ...r, second:right[i].value,
+  return groups(item).map((r,i) => ({ ...r, second:right[i].value,
     square:r.bits.reduce((sum,x,j)=>sum+(x-right[i].bits[j])**2,0) }));
+}
+function Geometry({item, other, step, rows}) {
   const x = vector(item), y = vector(other);
   const total = rows.reduce((sum,r)=>sum+r.square,0);
   return <>
@@ -56,11 +116,11 @@ function Geometry({item, other, step}) {
       <div key={label} className={'rs-row '+(i === step ? 'rs-focus' : '')}>
         <span>{label}<b>{value} / {second}</b></span>
         <div className="rs-meter"><i style={{width:(i<=step && total ? 100*square/total : 0)+'%'}}/></div>
-        <strong>{i<=step ? fmt(square) : '…'}</strong>
+        <strong key={String(i<=step)} className="rs-result">{i<=step ? fmt(square) : '…'}</strong>
       </div>)}
     {step < 4 ? <p>{step === 3 ? 'Price contributes (('+item.price+' − '+other.price+') ÷ 4,000)².' :
       'Each matching binary coordinate contributes 0. Two different known labels flip two coordinates, adding 1² + 1² = 2.'}</p> :
-      <p><b>Distance = √{fmt(total)} ≈ {fmt(distance(x,y))}</b><br/>Cosine similarity = {fmt(cosine(x,y))}. Cosine compares direction. ReStyle ranks the five nearest neighbors by distance.</p>}
+      <p className="rs-result"><b>Distance = √{fmt(total)} ≈ {fmt(distance(x,y))}</b><br/>Cosine similarity = {fmt(cosine(x,y))}. Cosine compares direction. ReStyle ranks the five nearest neighbors by distance.</p>}
   </>;
 }
 
@@ -94,7 +154,7 @@ function Clusters({frame, count, step, items, reduced}) {
         {members.length>0 && priceBar(members.reduce((sum,p)=>sum+p.price,0)/members.length)}
       </div>;
     })}
-    <p><b>Inertia = {fmt(frame.inertia)}</b> · {step === 1 ? 'Initial assignment' : moved+' reassigned since the previous round'}<br/>
+    <p key={frame.round} className="rs-result"><b>Inertia = {fmt(frame.inertia)}</b> · {step === 1 ? 'Initial assignment' : moved+' reassigned since the previous round'}<br/>
       Inertia sums squared distances to the updated centers. Try another group count and watch how the spread changes. Bars show each group’s mean price relative to the most expensive item. Clustering uses the full feature vector.</p>
   </>;
 }
@@ -127,6 +187,7 @@ export default function ProjectLesson({tab, items}) {
   },[playing,step,last]);
   if (!item || (compare && !other)) return <p className="rs-empty">This walkthrough needs {compare ? 'two products' : 'one product'} in the catalog.</p>;
   const [tag,title,intro] = lessons[tab];
+  const rows = compare ? contributions(item,other) : [];
   return <section className="rs-lesson" aria-label={title}>
     <div className="rs-guide">
       <small>ReStyle AI · {tag}</small><h3>{title}</h3><p>{intro}</p>
@@ -141,10 +202,16 @@ export default function ProjectLesson({tab, items}) {
         <button type="button" onClick={()=>seek(0)}>Reset</button>
       </div>
       <small aria-live="polite">Step {index+1} of {last+1} · {isLab ? 'Unchanged rounds are skipped' : compare ? (parts[index]?.[0] || 'Final distance') : parts[index][0]}</small>
+      <div className="rs-progress" aria-hidden="true"><i style={{width:100*(index+1)/(last+1)+'%'}}/></div>
+      {isLab ? <PriceMap frame={frames[index]} items={items} count={count}/> :
+        compare ? <DistancePlot key={JSON.stringify([item.id,other.id])} rows={rows} step={index}
+          total={rows.reduce((n,r)=>n+r.square,0)}/> :
+        <FeatureStrip key={item.id} item={item} step={index}/>}
     </div>
-    <div className="rs-board">
+    <div className="rs-board" key={JSON.stringify([item.id,other?.id,count])}>
       {isLab ? <Clusters frame={frames[index]} count={count} step={index} items={items} reduced={reduced}/> :
-        compare ? <Geometry item={item} other={other} step={index}/> : <Encoding item={item} step={index}/>}
+        compare ? <Geometry rows={rows} item={item} other={other} step={index}/> : <Encoding item={item} step={index}/>}
     </div>
   </section>;
 }
+
