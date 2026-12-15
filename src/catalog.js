@@ -1,4 +1,4 @@
-// Showcase catalogue. Live inventory is managed in Firestore.
+// Initial inventory. Firestore overrides each product after its first reservation or admin update.
 const existing=[
 ['Vintage Beige Blazer','Blazers',1890,'Beige','Formal','Women','1591047139829-d91aecb6caea'],
 ['Golden Hour Earrings','Jewellery',490,'Gold','Elegant','Unisex','1535632066927-ab7c9ab60908'],

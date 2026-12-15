@@ -119,7 +119,7 @@ export function CheckoutPanel({ cart, user, onDone, onMessage, inventoryReady, l
   if (receipt) return <div role="status">
     <h3>Order placed</h3>
     <p>Save your order number <strong>{receipt.orderId}</strong> for reference.</p>
-    <p>Pay on delivery. We’ll contact you to confirm the delivery fee.</p>
+    <p>Pay on delivery. We’ll contact you to confirm availability and the delivery fee.</p>
     <a className="pill" href="/shop">Continue shopping</a>
   </div>;
 
@@ -140,7 +140,7 @@ export function CheckoutPanel({ cart, user, onDone, onMessage, inventoryReady, l
           <dl><div><dt>Items subtotal</dt><dd>{formatMoney(subtotal)}</dd></div>
             <div><dt>Delivery fee</dt><dd>Confirmed before dispatch</dd></div>
             <div><dt>Pay now</dt><dd>{formatMoney(0)}</dd></div></dl>
-          <p>ReStyle confirms the delivery fee with you before dispatch. Pay the confirmed total in cash when the parcel arrives.</p>
+          <p>ReStyle confirms availability and the delivery fee with you before dispatch. Pay the confirmed total in cash when the parcel arrives.</p>
         </aside>
         <button className="pill" disabled={busy}>{busy ? 'Placing order…' : 'Place cash-on-delivery order'}</button>
       </form>}

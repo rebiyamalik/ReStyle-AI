@@ -1,3 +1,4 @@
+import { inventoryItem, reserveOne } from '../src/commerce/inventory.js';
 import { createHash } from 'node:crypto';
 import { app, verify, fail } from './_firebase.js';
 import { sendOrderEmail } from './_order-email.js';
@@ -38,7 +39,7 @@ export default async function handler(req, res) {
       if (requestId) {
         const existing = await transaction.get(orderRef);
         if (existing.exists) {
-          if (existing.get('checkoutHash') !== checkoutHash) throw Error('This checkout reference was already used. Review your orders.');
+          if (existing.get('checkoutHash') !== checkoutHash) throw Error('This checkout reference was already used. Refresh checkout before trying again.');
           return { orderId: orderRef.id, total: existing.get('total') };
         }
       }
@@ -47,7 +48,7 @@ export default async function handler(req, res) {
       const documents = await Promise.all(refs.map(ref => transaction.get(ref)));
       let total = 0;
       const lineItems = documents.map((snapshot, index) => {
-        const product = snapshot.data();
+        const product = inventoryItem(snapshot);
         if (!product || product.active === false || !Number.isInteger(product.stock) || product.stock < 1) {
           throw Error('An item is no longer available');
         }
@@ -62,9 +63,7 @@ export default async function handler(req, res) {
       if (expectedSubtotal !== undefined && expectedSubtotal !== total) {
         throw Error('The price changed. Return to your bag and review the updated total.');
       }
-      documents.forEach((snapshot, index) => transaction.update(refs[index], {
-        stock: snapshot.get('stock') - 1, updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-      }));
+      documents.forEach(snapshot => reserveOne(transaction, snapshot, firebase.firestore.FieldValue.serverTimestamp()));
       transaction.create(orderRef, {
         uid: user.uid, email: user.email || '', items: lineItems.map(({ cost, ...item }) => item),
         total, checkoutHash, status: 'Placed', hasPrivateFinancials: true, deliveryFee: null,
