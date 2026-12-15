@@ -8,7 +8,7 @@ export const garmentType=p=>!p?null:p.category==='Blazers'?'outer':(['Shirts','T
 const palette={Beige:'#b9a08b',Black:'#2e2d36',Blue:'#577c9d',Gold:'#d8b467',Brown:'#7f5843',White:'#ebe9e3',Cream:'#ddd0b6',Pink:'#cb91a5',Green:'#67806e'};
 const colour=p=>palette[p?.color]||'#a47d83';
 function AnimatedLayer({item,children,delay=0}){return item?<motion.g key={item.id} initial={{opacity:0,y:-95,rotate:-7,scale:.9}} animate={{opacity:1,y:0,rotate:0,scale:1}} exit={{opacity:0,y:90,scale:.85}} transition={{type:'spring',stiffness:175,damping:23,delay}} style={{transformOrigin:'180px 280px'}}>{children}</motion.g>:null}
-export default function AvatarBase({gender='Women',bodyShape='Regular',skinTone='#cc9274',outfit=[],pose=0,turn=0}){
+export default function AvatarBase({gender='Women',bodyShape='Regular',skinTone='#cc9274',outfit=[],pose=0,turn=0,hairStyle='Long',hairColor='#332524',age=25}){
 const woman=gender==='Women';const cfg=bodyOptions[gender].find(c=>c.name===bodyShape)||bodyOptions[gender][0];const shoulder=56*cfg.s,waist=34*cfg.w,hip=52*cfg.h;
 const sl=180-shoulder,sr=180+shoulder,wl=180-waist,wr=180+waist,hl=180-hip,hr=180+hip;
 const d=(...v)=>v.join(' ');
@@ -31,7 +31,7 @@ return <svg viewBox="0 0 360 680" className="wear-avatar" role="img" aria-label=
 <filter id="avatarDrop"><feDropShadow dx="1" dy="5" stdDeviation="5" floodOpacity=".18"/></filter></defs>
 <ellipse cx="180" cy="652" rx="110" ry="17" fill="url(#floorShade)"/>
 <motion.g animate={{rotateY:turn,rotate:pose===1?-2:pose===2?2:0,scaleY:cfg.t}} transition={{duration:.65}} style={{transformOrigin:'180px 340px'}} filter="url(#avatarDrop)">
-{woman&&<path d="M143 110Q130 73 143 52Q157 27 181 28Q223 28 219 86L231 218Q216 242 199 224L152 229Q130 241 132 207Z" fill="#352724"/>}
+{hairStyle!=="Bald"&&woman&&["Long","Wavy","Braids","Ponytail"].includes(hairStyle)&&<path d="M143 110Q130 73 143 52Q157 27 181 28Q223 28 219 86L231 218Q216 242 199 224L152 229Q130 241 132 207Z" fill={hairColor}/>}
 <path d={leftLeg} fill="url(#skinGradient)"/><path d={rightLeg} fill="url(#skinGradient)"/>
 <path d={leftArm} fill="url(#skinGradient)"/><path d={rightArm} fill="url(#skinGradient)"/>
 <path d={torso} fill="url(#skinGradient)"/><path d="M165 127L164 160Q180 179 196 160L195 127Z" fill="url(#skinGradient)"/>
@@ -47,11 +47,18 @@ return <svg viewBox="0 0 360 680" className="wear-avatar" role="img" aria-label=
 <AnimatedLayer item={outer} delay={.05}><path d={jacketL} fill={colour(outer)} stroke="#29232b" strokeOpacity=".3"/><path d={jacketR} fill={colour(outer)} stroke="#29232b" strokeOpacity=".3"/><path d={jacketL} fill="url(#clothShading)"/><path d={jacketR} fill="url(#clothShading)"/><path d={d('M',sl+6,171,'L',178,226,157,260,wl,319,'M',sr-6,171,'L',182,226,203,260,wr,319)} fill="none" stroke="#fff" strokeOpacity=".45" strokeWidth="3"/><circle cx="184" cy="288" r="3" fill="#d7b681"/><circle cx="184" cy="318" r="3" fill="#d7b681"/></AnimatedLayer>
 <AnimatedLayer item={bag} delay={.12}><path d={d('M',sr-8,174,'Q',sr+43,214,sr+35,356)} stroke="#d1b385" fill="none" strokeWidth="6"/><rect x={sr+2} y="322" width="64" height="84" rx="9" fill={colour(bag)} stroke="#574239" strokeWidth="2"/><path d={d('M',sr+12,342,'L',sr+58,342)} stroke="#fff" strokeOpacity=".5"/><circle cx={sr+33} cy="355" r="5" fill="#d8bb80"/></AnimatedLayer>
 <ellipse cx="180" cy="94" rx="39" ry="52" fill="url(#skinGradient)"/>
-<path d={woman?'M143 86Q140 53 153 48Q174 17 206 44Q219 60 216 90L204 67Q183 70 171 55Q161 80 143 86Z':'M140 77Q137 39 171 35Q208 30 220 65L217 80Q204 58 192 52Q162 65 140 77Z'} fill="#332524"/>
+<path d={woman?'M143 86Q140 53 153 48Q174 17 206 44Q219 60 216 90L204 67Q183 70 171 55Q161 80 143 86Z':'M140 77Q137 39 171 35Q208 30 220 65L217 80Q204 58 192 52Q162 65 140 77Z'} fill={hairColor}/>
 <path d="M159 99Q166 94 174 99M187 99Q194 94 202 99" stroke="#4e322b" strokeWidth="2" strokeLinecap="round" fill="none"/>
 <path d="M180 105L177 118L184 119" fill="none" stroke="#8a604d" strokeWidth="1.5"/>
 <path d="M167 131Q181 138 194 131" fill="none" stroke={woman?'#9e5959':'#754c3b'} strokeWidth="2.5" strokeLinecap="round"/>
-{woman&&<><path d="M141 84L135 225Q147 234 152 215L151 95Z" fill="#332524"/><path d="M218 84L222 225Q209 233 203 213L209 96Z" fill="#332524"/></>}
+{hairStyle!=="Bald"&&woman&&["Long","Wavy","Braids"].includes(hairStyle)&&<><path d="M141 84L135 225Q147 234 152 215L151 95Z" fill={hairColor}/><path d="M218 84L222 225Q209 233 203 213L209 96Z" fill={hairColor}/></>}
+{hairStyle==='Bald'&&<ellipse cx="180" cy="57" rx="28" ry="15" fill="url(#skinGradient)"/>}
+{hairStyle==='Bob'&&<path d="M142 67Q147 28 181 28Q217 30 219 72L226 151Q208 166 203 144L200 76Q181 56 162 75L158 142Q146 158 136 145Z" fill={hairColor}/>}
+{hairStyle==='Wavy'&&woman&&<path d="M140 155Q126 171 145 183Q125 196 139 216M220 154Q238 169 218 184Q239 196 223 218" fill="none" stroke={hairColor} strokeWidth="10" strokeLinecap="round"/>}
+{hairStyle==='Braids'&&<><path d="M144 119Q132 165 144 210L134 251M216 119Q229 163 217 211L225 251" stroke={hairColor} strokeWidth="12" strokeDasharray="13 4" fill="none"/></>}
+{hairStyle==='Ponytail'&&<path d="M205 62Q246 59 242 111Q251 164 238 221" stroke={hairColor} strokeWidth="19" fill="none" strokeLinecap="round"/>}
+{hairStyle==='Curly'&&<>{Array.from({length:11},(_,i)=><circle key={i} cx={137+i*8} cy={49+Math.sin(i*1.8)*12} r="14" fill={hairColor}/>)}</>}
+{age>=44&&<path d="M147 116L159 117M202 117L213 115M168 142Q181 146 194 142" stroke="#825d52" strokeOpacity={Math.min(.56,(age-39)/70)} strokeWidth="1.5" fill="none"/>}
 <AnimatedLayer item={jewellery} delay={.1}><path d="M164 163Q180 199 196 163" stroke="#e2bd75" strokeWidth="4" fill="none"/><circle cx="180" cy="190" r="6" fill="#f3d38b"/><ellipse cx="142" cy="115" rx="4" ry="10" fill="#e2bd75"/><ellipse cx="219" cy="115" rx="4" ry="10" fill="#e2bd75"/></AnimatedLayer>
 </motion.g></svg>
 }
