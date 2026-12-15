@@ -192,11 +192,11 @@ function App() {
         {page === 'shop' && remote?.length === 0 && <p className="sub">Live stock is empty. Showcase pieces are available to browse and try on.</p>}
         {galleryItems.length ? <div className="products">{galleryItems.map(card)}</div> : <p className="sub">{page === 'wishlist' ? 'Your wishlist is empty.' : 'No products match your search.'}</p>}
       </section>}
-      {['studio', 'real-tryon'].includes(page) && <RealTryOn items={items} cart={selectedTryOnItems}/>}
+      {['studio', 'real-tryon'].includes(page) && <RealTryOn items={items} cart={selectedTryOnItems} bag={bag} orderable={orderable} onAdd={add} liked={liked} onFavorite={favorite} live={Array.isArray(remote)}/>}
       {page === 'cart' && <section className="section"><h2>Your shopping <em>bag.</em></h2>
         {!bag.length ? <div className="empty"><ShoppingBag size={36}/><h3>Your bag is empty.</h3><a className="pill" href="/shop">Explore the collection</a></div> :
           <div className="cart-layout"><div>{bag.map(item => <div className="cart-row" key={item.id}><ProductImage item={item}/>
-            <div><small>{item.category}</small><h3>{item.name}</h3><b>{money(item.price)}</b></div>
+            <div><small>{item.category}</small><h3>{item.name}</h3><b>{money(item.price)}</b>{canTryOn(item) && <a className="mirror-link" href={tryOnPath(item)}>Try it on <Sparkles size={14}/></a>}</div>
             <button type="button" aria-label={'Remove ' + item.name} onClick={() => setCart(old => old.filter(product => product?.id !== item.id))}><Trash2 size={19}/></button>
           </div>)}</div><div className="summary"><h3>Order summary</h3><p>{bag.length} items</p><h2>{money(bag.reduce((sum, item) => sum + Number(item.price), 0))}</h2>
             <a className="pill wide" href="/checkout">Proceed to checkout <ArrowRight size={17}/></a></div></div>}
