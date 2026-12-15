@@ -62,7 +62,7 @@ export default function Studio({items=[],cart=[],add,go,onAddLook}){
  <label>Body silhouette</label><div className="shape-options">{bodyOptions[gender].map(o=><button key={o.name} className={shape===o.name?'active':''} onClick={()=>SH(o.name)}>{o.name}</button>)}</div>
  <label>Skin tone</label><div className="skin-options">{skinOptions.map(s=><button key={s.name} className={skin===s.hex?'active':''} title={s.name} aria-label={'Skin tone '+s.name} style={{background:s.hex}} onClick={()=>SK(s.hex)} />)}</div><p className="skin-label">{skinOptions.find(s=>s.hex===skin)?.name}</p>
  <label>Age · {age} years</label><input type="range" min="18" max="75" value={age} onChange={e=>{AG(+e.target.value);MO('Custom')}}/>
- <label>Hair style</label><div className="shape-options">{hairChoices.map(v=><button key={v} className={hair===v?'active':''} onClick={()=>{HA(v);MO('Custom'}}>{v}</button>)}</div>
+ <label>Hair style</label><div className="shape-options">{hairChoices.map(v=><button key={v} className={hair===v?'active':''} onClick={()=>{HA(v);MO('Custom')}}>{v}</button>)}</div>
  <label>Hair colour</label><div className="skin-options hair-colors">{hairColours.map(c=><button key={c.name} style={{background:c.hex}} title={c.name} aria-label={'Hair colour '+c.name} className={hairColor===c.hex?'active':''} onClick={()=>{HC(c.hex);MO('Custom')}}/>)}</div>
  <label>Studio background</label><div className="shape-options">{backdrops.map(v=><button key={v.name} className={scene===v.name?'active':''} onClick={()=>SC(v.name)}>{v.name}</button>)}</div>
  <label>Your aesthetic</label><div className="shape-options">{styles.map(o=><button key={o} className={style===o?'active':''} onClick={()=>{S(o);W(null)}}>{o}</button>)}</div>
