@@ -5,8 +5,9 @@ import {money} from './catalog';
 const SPACE='yisol/IDM-VTON';
 const SPACE_URL='https://huggingface.co/spaces/yisol/IDM-VTON';
 const allowed=p=>['Dresses','Blazers','Pants','Trousers','Tops','Shirts'].includes(p.category);
-const PHOTO='https://images.unsplash.com/photo-1539109136881-3be0616acf4b?w=960&q=85';
-const SAMPLE_MAN='https://images.unsplash.com/photo-1617127365659-c47fa864d8bc?w=960&q=85';
+import {DEFAULT_MODELS} from './referenceModels';
+const PHOTO=DEFAULT_MODELS.Women;
+const SAMPLE_MAN=DEFAULT_MODELS.Men;
 
 function urlOf(o){
  if(typeof o==='string'&&/^https?:\/\//.test(o))return o;
@@ -22,14 +23,16 @@ export default function RealTryOn({items=[],cart=[],go}){
  const active=garments.find(p=>p.id===chosen)||garments[0];
  async function run(){
   if(!active){E('Select a dress, jacket, top or bottom first.');return}
-  if(!personFile&&!personURL){E('Choose a full-body person photo first.');return}
+  if(!personURL){E('Choose a full-body person photo first.');return}
   if(!garmentFile && active.image?.startsWith('/')){try{const response=await fetch(active.image,{method:'HEAD',cache:'no-store'});if(!response.ok){E('This product photo has not been uploaded to the website yet. Upload the garment photograph using “Upload your own garment photo” to try this item. No painting is required.');return}}catch{E('This product photo cannot be accessed. Upload the garment photograph directly below to generate a try-on.');return}}
   B(true);E('');ST('Connecting to the shared free GPU…');
   try{
    const {Client,handle_file}=await import('@gradio/client');
    const client=await Promise.race([Client.connect(SPACE),new Promise((_,reject)=>setTimeout(()=>reject(new Error('The shared AI try-on service did not respond.')),20000))]);
    ST('Preparing human and clothing images…');
-   const person=handle_file(chain&&result?result:(personFile||personURL));
+   const personSource=chain&&result?result:(personFile||personURL);
+   const resolvedPerson=typeof personSource==='string'&&personSource.startsWith('data:')?await(await fetch(personSource)).blob():personSource;
+   const person=handle_file(resolvedPerson);
    const imageEditor={background:person,layers:[],composite:null};
    ST('Generating a photorealistic garment try-on on the shared GPU…');
    // The public IDM-VTON Space creates its own garment mask using pose and human parsing.
@@ -51,11 +54,11 @@ export default function RealTryOn({items=[],cart=[],go}){
   <p className="sub">Choose a model or upload your own full-body photo, select a garment, then press Generate. The AI automatically identifies the clothing region — no painting, tracing or masks required. Generations run on a free external GPU when available.</p>
   <div className="realtry-grid">
     <aside className="realtry-person"><p className="eyebrow">01 / CHOOSE A PERSON</p><h3>Who's wearing it?</h3>
-      <div className="realtry-genders">{['Women','Men'].map(g=><button key={g} className={gender===g?'active':''} onClick={()=>{G(g);if(!personFile)PU(g==='Women'?PHOTO:SAMPLE_MAN)}}>{g}</button>)}</div>
+      <div className="realtry-genders">{['Women','Men'].map(g=><button key={g} className={gender===g?'active':''} onClick={()=>{G(g);PF(null);PU(g==='Women'?PHOTO:SAMPLE_MAN);R(null);E('');C(false)}}>{g}</button>)}</div>
       <div className="realtry-photo">{personURL&&<img src={personURL} alt="Selected human model"/>}</div>
       <label className="realtry-upload"><Upload size={18}/> Choose a person photograph<input type="file" accept="image/png,image/jpeg,image/webp" onChange={changePerson}/></label>
       <p className="sub">Use your own photo or a photo you have permission to use. Clear, front-facing, fully clothed, full-body photographs work best. Photos are sent to the external Hugging Face service only when you generate.</p>
-      {personFile&&<button className="plain" onClick={()=>{PF(null);PU(gender==='Women'?PHOTO:SAMPLE_MAN)}}>Use sample model again</button>}
+      {personFile&&<button className="plain" onClick={()=>{PF(null);PU(gender==='Women'?PHOTO:SAMPLE_MAN);R(null);E('');C(false)}}>Use reference model again</button>}
     </aside>
     <aside className="realtry-garment"><p className="eyebrow">02 / SELECT THE EXACT PRODUCT</p><h3>What will they wear?</h3>
       <div className="realtry-items">{garments.map(p=><button key={p.id} className={active?.id===p.id?'active':''} onClick={()=>{CH(p.id);GF(null);GU('');R(null);E('')}}><img src={p.image} alt={p.name}/><span><b>{p.name}</b><small>{p.category} · {money(p.price)}</small></span></button>)}</div>
