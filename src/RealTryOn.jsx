@@ -2,20 +2,20 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, Heart, LoaderCircle, ShoppingBag, Sparkles, Upload, ArrowRight, Check, Columns2, SlidersHorizontal } from 'lucide-react';
 import './mirror.css';
 import { money } from './catalog';
-import { DEFAULT_MODELS } from './referenceModels';
 import { canTryOn, checkLocalRunner, generateTryOn, MODEL_PAGE, validatePhoto } from './tryOnService';
 
 const REFERENCES = { Women: '/try-on/women-hd.webp', Men: '/try-on/men-hd.webp' };
-const EXAMPLE_ORIGINALS = { Women: '/try-on/women-reference.png', Men: DEFAULT_MODELS.Men };
 const ACCEPTED_PHOTOS = 'image/jpeg,image/png,image/webp';
 const GENERATION_TIMEOUT = 150_000;
 const LOCAL_TIMEOUT = 20 * 60_000;
 const LOCAL_SETUP = 'https://github.com/rebiyamalik/ReStyle-AI/blob/main/README.md#run-try-on-on-your-computer';
-const SAVED_EXAMPLES = [
-  { reference: 'Men', photo: '/try-on/terracotta-bomber.jpg', photoType: 'flat-lay', path: '/try-on/example-bomber.webp', garment: 'Terracotta Bomber Jacket', model: 'IDM-VTON' },
-  { reference: 'Men', photo: '/try-on/cream-knit.jpg', photoType: 'flat-lay', path: '/try-on/example-knit.webp', garment: 'Cream Knit Top', model: 'FASHN VTON' },
-  { reference: 'Women', photo: '/try-on/blue-blazer.jpg', photoType: 'model', path: '/try-on/example-blazer.webp', garment: 'Blue Tailored Blazer', model: 'local FASHN VTON' }
-];
+const previewPhotos = new Map([
+  ['/try-on/terracotta-bomber.jpg', 'p0'],
+  ['/try-on/cream-knit.jpg', 'p7'],
+  ['/try-on/pale-blue-shirt.webp', 'p8'],
+  ['/try-on/blue-blazer.jpg', 'p9'],
+  ['/try-on/leather-jacket.jpg', 'p13']
+]);
 
 function usePhotoUrl(file) {
   const [preview, setPreview] = useState(null);
@@ -52,7 +52,7 @@ export default function RealTryOn({ items = [], cart = [], bag = cart, liked = [
   const [status, setStatus] = useState('');
   const [past, setPast] = useState([]);
   const [compareId, setCompareId] = useState('');
-  const [showArchive, setShowArchive] = useState(false);
+  const [showInstant, setShowInstant] = useState(false);
   const [failedExample, setFailedExample] = useState('');
   const mirror = useRef(null);
   const [localRunner, setLocalRunner] = useState(null);
@@ -69,19 +69,21 @@ export default function RealTryOn({ items = [], cart = [], bag = cart, liked = [
     return [...byId.values()].filter(product => canTryOn(product) && !broken.has(product.image));
   }, [cart, items, broken]);
   const active = chosen === null ? garments[0] : garments.find(product => product.id === chosen);
-  const reference = model || SAVED_EXAMPLES.find(e=>e.photo===active?.image)?.reference || 'Women';
+  const reference = model || 'Men';
   const person = personFile || REFERENCES[reference];
   const garment = garmentFile || active?.image;
   const photoType = photoTypeOverride ?? (garmentFile ? 'flat-lay' : active?.tryOnPhotoType ?? 'flat-lay');
-  const matchingExample = !personFile && !garmentFile && SAVED_EXAMPLES.find(saved =>
-    saved.reference === reference && saved.photo === garment && saved.photoType === photoType
-  );
+  const preset = previewPhotos.get(garment);
+  const previewPath = !personFile && !garmentFile && preset && active?.id===preset &&
+    photoType===(preset==='p9'?'model':'flat-lay')
+    ? '/try-on/looks/'+preset+'-'+(reference==='Men'?0:1)+'.webp' : '';
+  const instant = previewPath && previewPath!==failedExample && !localRunner;
   const visibleResult = result?.person === person && result?.garment === garment && result?.photoType === photoType;
 
   useEffect(() => () => pending.current?.abort(), []);
 
   function clearOutput() {
-    setShowArchive(false);
+    setShowInstant(false);
     setResult(null);
     setError('');
     setStatus('');
@@ -144,7 +146,7 @@ export default function RealTryOn({ items = [], cart = [], bag = cart, liked = [
         setStatus('');
       } else if (!controller.signal.aborted) {
         if (failure?.name === 'TryOnQuotaError' && localOptions.current) localOptions.current.open = true;
-        setError(failure instanceof Error ? failure.message : 'Try-on could not finish. Try again.');
+        setError(failure?.name === 'TryOnQuotaError' ? 'Personal try-on is temporarily full. Your photo has not been replaced. Use the local runner below, retry later, or choose a built-in model for an instant preview.' : failure instanceof Error ? failure.message : 'Try-on could not finish. Try again.');
         setStatus('');
       }
     } finally {
@@ -161,8 +163,8 @@ export default function RealTryOn({ items = [], cart = [], bag = cart, liked = [
 
   const current = garmentFile ? null : active;
   const original = personFile ? personPreview : person;
-  const saved = showArchive && !busy && !visibleResult && matchingExample && failedExample!==matchingExample.path ? matchingExample : null;
-  const after = visibleResult ? resultPreview : saved?.path;
+  const saved = showInstant && instant && !busy && !visibleResult;
+  const after = visibleResult ? resultPreview : saved ? previewPath : '';
   const options = past.filter(x=>x.person===person && garments.some(p=>p.id===x.id && p.image===x.garment));
   const compare = options.find(x=>x.id===compareId && x.id!==current?.id);
   const second = usePhotoUrl(compare?.image);
@@ -177,12 +179,18 @@ export default function RealTryOn({ items = [], cart = [], bag = cart, liked = [
   function choose(p) {
     const previous = options.find(x=>x.id===p.id);
     clearOutput();
+    if (instant && showInstant && !previous) setShowInstant(true);
     setChosen(p.id);
     setGarmentFile(null);
     setPhotoTypeOverride(previous?.photoType ?? null);
     if (previous) setResult(previous);
   }
-  const modelExample = !garmentFile && SAVED_EXAMPLES.find(e=>e.photo===garment && e.photoType===photoType);
+  function preview() {
+    if (!instant) return generate();
+    clearOutput();
+    setShowInstant(!showInstant);
+    mirror.current?.scrollIntoView({block:'nearest'});
+  }
   return <section className="mirror">
     <div className="mr-heading"><div><p className="eyebrow">THE FITTING ROOM</p>
       <h2>See it <em>on you.</em></h2></div>
@@ -190,22 +198,19 @@ export default function RealTryOn({ items = [], cart = [], bag = cart, liked = [
     </div>
     <div className="mr-grid">
       <section ref={mirror} className="mr-left" aria-label="Photo comparison">
-        <Comparison key={[label,Boolean(after),compareId,reference].join('-')} before={saved ? EXAMPLE_ORIGINALS[reference] : second || original}
+        <Comparison key={[label,Boolean(after),compareId,reference].join('-')} before={second || original}
           after={after} busy={busy} saved={saved} first={compare?.label || 'Original'} label={label}
           onFailure={()=>{
-            if (saved) setFailedExample(saved.path);
+            if (saved) setFailedExample(previewPath);
             else setResult(null);
             setError('The preview could not be opened. Try generating again.');
           }}
           onPersonFailure={()=>{if(personFile){selectReference(reference);setError('Choose another JPG, PNG or WebP photo.');}}}
         />
         <div className="mr-feedback" role="status">{status || (visibleResult && 'Your preview is ready.') ||
-          (saved && 'Earlier reference photo · '+saved.model+' · '+saved.garment) ||
-          (!busy && (personFile ? 'Your original photo. Generate a preview to see the change.' : 'Reference photo. Generate a preview or upload your own photo.'))}</div>
-        {matchingExample && !visibleResult && !busy && failedExample!==matchingExample.path &&
-          <button className="mr-text" onClick={()=>{setCompareId('');setShowArchive(!showArchive);}}>
-            {saved ? 'Back to HD photo' : 'View earlier try-on example'}
-          </button>}
+          (saved && 'Pre-generated AI preview · '+label) ||
+          (!busy && (personFile ? 'Your original photo. Generate a preview to see the change.' : 'Reference photo. Try this piece or upload your own photo.'))}</div>
+        {saved && <a className="mr-text" href={previewPath} download><Download size={15}/> Download preview</a>}
         {busy && <button className="mr-text" onClick={stopWaiting}>Stop waiting</button>}
         {error && <div className="realtry-error" role="alert">{error}</div>}
         {visibleResult && resultPreview && <a className="mr-text" href={resultPreview} download={'restyle-try-on.'+result.image.type.split('/')[1]}><Download size={15}/> Download preview</a>}
@@ -254,20 +259,20 @@ export default function RealTryOn({ items = [], cart = [], bag = cart, liked = [
           {!garment && <p>Choose a different piece or upload your own top.</p>}
           <div className="mr-custom"><PhotoUpload onChange={file=>{setPhotoTypeOverride(null);selectUpload(file,setGarmentFile);}}>Upload a garment</PhotoUpload>
           {garmentFile && <button className="mr-text" onClick={()=>{clearOutput();setGarmentFile(null);setPhotoTypeOverride(null);}}>Remove garment</button>}
-          {modelExample && !matchingExample && !personFile && <button className="mr-text" onClick={()=>{selectReference(modelExample.reference);setShowArchive(true);}}>See saved example on {modelExample.reference==='Men'?'male':'female'} model</button>}</div>
+          </div>
           {garment && <details open={garmentFile ? true : undefined}><summary>Garment photo type</summary>
             <select aria-label="Garment photo type" value={photoType} onChange={e=>{clearOutput();setPhotoTypeOverride(e.target.value);}}>
               <option value="flat-lay">Garment on its own</option><option value="model">Garment worn by a model</option>
             </select></details>}
         </fieldset>
         <div className="mr-actions">
-          <button className="mr-generate" disabled={!garment || busy || checkingLocal || !original} onClick={generate}>
+          <button className="mr-generate" disabled={!garment || busy || checkingLocal || !original} onClick={preview}>
             {busy?<LoaderCircle className="realtry-spinner" size={18}/>:<Sparkles size={18}/>}
-            {busy?'Generating…':visibleResult?'Generate again':personFile?'Try it on me':'Generate try-on'}</button>
+            {busy?'Generating…':instant?(saved?'Show original':'Instant try-on'):visibleResult?'Generate again':personFile?'Try it on me':'Generate try-on'}</button>
           {current && (inBag(current) ? <a href="/cart"><ShoppingBag size={17}/> View bag</a> :
             <button disabled={!canBuy} onClick={()=>onAdd(current)}><ShoppingBag size={17}/>{current.stock===0?'Sold out':'Add to bag'}</button>)}
         </div>
-        <p>{localRunner?'Generation runs on your computer.':'Generating sends both photos to Hugging Face. Only use photos you have permission to share.'} AI can change details. Check the item photo for color and texture. This preview cannot predict size or fit.</p>
+        <p>{instant?'This model uses a pre-generated preview. No photos are sent.':localRunner?'Generation runs on your computer.':'Generating sends both photos to Hugging Face. Only use photos you have permission to share.'} AI can change details. Check the item photo for color and texture. This preview cannot predict size or fit.</p>
         <fieldset disabled={busy}>
                   <details className="realtry-local" ref={localOptions}>
           <summary>Run try-on on your computer</summary>
@@ -304,7 +309,7 @@ function Comparison({before,after,busy,saved,first,label,onFailure,onPersonFailu
       {before && <img src={before} alt={first} onError={onPersonFailure} className={after && mode==='After'?'mr-hidden':''}/>}
       {after && <img key={after} src={after} alt={(saved?'Saved example of ':'Generated preview of ')+label} onError={onFailure}
         className={mode==='Before'?'mr-hidden':'mr-after'} style={slide?{clipPath:'inset(0 0 0 '+split+'%)'}:{}}/>}
-      <span className="mr-tag">{busy?'Processing':after && mode!=='Before'?(saved?'Saved AI example':'AI preview'):first}</span>
+      <span className="mr-tag">{busy?'Processing':after && mode!=='Before'?(saved?'Pre-generated AI preview':'AI preview'):first}</span>
       {pair && <div className="mr-caption"><span>{first}</span><span>{label}</span></div>}
       {slide && <><div className="mr-split" style={{left:split+'%'}}><b>↔</b></div>
         <input type="range" aria-label="Reveal original photo" value={split} onChange={e=>setSplit(+e.target.value)}/></>}
