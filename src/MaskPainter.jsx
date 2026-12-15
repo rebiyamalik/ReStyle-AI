@@ -1,9 +1,10 @@
-import React,{useCallback,useEffect,useRef,useState} from 'react';
+import React,{forwardRef,useCallback,useEffect,useImperativeHandle,useRef,useState} from 'react';
 import {Brush,RotateCcw} from 'lucide-react';
 // The hosted IDM-VTON manual-mask API consumes the first ImageEditor layer.
 // White-painted pixels are the garment replacement region; black pixels are retained.
-export default function MaskPainter({photo,category,onMaskChange}){
+const MaskPainter=forwardRef(function MaskPainter({photo,category,onMaskChange},ref){
  const canvas=useRef(null),drawing=useRef(false),[brush,SB]=useState(46),[painted,SP]=useState(false);
+ useImperativeHandle(ref,()=>({getMask:()=>maskBlob(canvas.current)}),[]);
  const reset=useCallback(()=>{const ctx=canvas.current?.getContext('2d');if(ctx){ctx.clearRect(0,0,768,1024)}SP(false);onMaskChange(false)},[onMaskChange]);
  useEffect(()=>{reset()},[photo,category,reset]);
  function point(e){const rect=canvas.current.getBoundingClientRect();return{x:(e.clientX-rect.left)*768/rect.width,y:(e.clientY-rect.top)*1024/rect.height}}
@@ -18,7 +19,8 @@ export default function MaskPainter({photo,category,onMaskChange}){
   <p className="sub">Paint over the <strong>existing garment</strong> you want to replace, including its sleeves or trouser legs. White paint marks the replacement area; unpainted regions are preserved. Use a clear, straight-on person photograph.</p>
   <span role="status" className={painted?'mask-ready':'mask-unready'}>{painted?'Mask added — ready to try on':'Mask required — paint the existing clothing first'}</span>
  </div>
-}
+});
+export default MaskPainter;
 export async function maskBlob(canvas){
  if(!canvas)throw new Error('Mask canvas is missing');
  const out=document.createElement('canvas');out.width=768;out.height=1024;const ctx=out.getContext('2d');
