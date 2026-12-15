@@ -38,7 +38,7 @@ The storefront can be demonstrated on the free Vercel deployment without Firebas
 
 ### Cash on delivery and owner emails
 
-1. A signed-in customer orders products from live inventory. The server checks the current price and stock, then reserves units and creates the order transactionally. The customer sees the new order and its payment summary under **Orders**.
+1. A signed-in customer orders products from live inventory. The server checks the current price and stock, then reserves units and creates the order transactionally. Checkout displays the order number after a successful purchase.
 2. In **Admin → Business Intelligence → Live orders and payments**, contact the customer to agree the delivery fee. Record the fee when confirming, including zero when delivery is free. Dispatch after confirmation.
 3. At delivery, record the cash actually collected. The app checks it equals the item subtotal plus the quoted fee before marking the order delivered and including it in live sales. Record courier expenses separately from the fee paid by the customer. If an order is returned, record the cash refund when it is paid.
 4. The site attempts two owner notifications, one when the order is placed and one when cash is recorded. Both go to **rebiyaismail86@gmail.com**. The email includes the items, payment totals and a link to the private order. Delivery contact details stay in admin.

@@ -1,7 +1,6 @@
 import React, { lazy, useEffect, useRef, useState } from 'react';
 import { onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from 'firebase/auth';
-import { collection, onSnapshot, query, where } from 'firebase/firestore';
-import { configured, auth, db, api } from './firebase';
+import { configured, auth, api } from './firebase';
 import { categories } from './catalog';
 import { cashSummary, orderTransitions } from './commerce/cod';
 
@@ -42,7 +41,7 @@ export function AuthPanel({ user, onMessage }) {
   const [mode, setMode] = useState('signin');
   const [working, setWorking] = useState(false);
   const next = new URLSearchParams(window.location.search).get('next');
-  const redirect = ['checkout', 'orders'].includes(next) ? '/' + next : null;
+  const redirect = next === 'checkout' ? '/checkout' : null;
 
   async function submit(event) {
     event.preventDefault();
@@ -93,6 +92,7 @@ async function checkoutReference(userId, body) {
 export function CheckoutPanel({ cart, user, onDone, onMessage, inventoryReady, loading }) {
   const [info, setInfo] = useState({ name:'', phone:'', address:'', city:'', payment:'COD' });
   const [busy, setBusy] = useState(false);
+  const [receipt, setReceipt] = useState(null);
   const pending = useRef(false);
   const subtotal = cart.reduce((sum, item) => sum + Number(item.price), 0);
 
@@ -106,7 +106,8 @@ export function CheckoutPanel({ cart, user, onDone, onMessage, inventoryReady, l
       const requestId = await checkoutReference(user.uid, body);
       const order = await api('order', { method:'POST', user, body:{ ...body, requestId } });
       sessionStorage.removeItem(checkoutKey);
-      onDone(order);
+      setReceipt(order);
+      onDone();
     } catch (error) {
       onMessage(error.message);
     } finally {
@@ -115,10 +116,17 @@ export function CheckoutPanel({ cart, user, onDone, onMessage, inventoryReady, l
     }
   }
 
+  if (receipt) return <div role="status">
+    <h3>Order placed</h3>
+    <p>Save your order number <strong>{receipt.orderId}</strong> for reference.</p>
+    <p>Pay on delivery. We’ll contact you to confirm the delivery fee.</p>
+    <a className="pill" href="/shop">Continue shopping</a>
+  </div>;
+
   return <div className="checkout">
     {!configured ? <><h3>Checkout setup required</h3><p>Live purchases require a configured Firebase store.</p></>
       : loading ? <p role="status">Checking your account…</p>
-      : !user ? <><h3>Sign in before checkout</h3><p>Sign in to place an order and track its delivery.</p><a className="pill" href="/account?next=checkout">Open account</a></>
+      : !user ? <><h3>Sign in before checkout</h3><p>Sign in to place an order.</p><a className="pill" href="/account?next=checkout">Open account</a></>
       : !cart.length ? <p>Your bag is empty. <a href="/shop">Shop the collection</a></p>
       : !inventoryReady ? <p>Your bag contains showcase or unavailable items. <a href="/shop">Browse live stock</a> or update your bag.</p>
       : <form onSubmit={submit}>
@@ -156,30 +164,6 @@ function OrderItems({ items = [] }) {
   return <ul className="cod-items">{items.map((item, index) => <li key={item.id || index}>
     <span>{item.name} × {item.quantity}</span><span>{formatMoney(item.price * item.quantity)}</span>
   </li>)}</ul>;
-}
-
-export function OrdersPanel({ user, loading }) {
-  const [snapshot, setSnapshot] = useState(null);
-  const focus = new URLSearchParams(window.location.search).get('order');
-  useEffect(() => {
-    if (!configured || !user) return;
-    return onSnapshot(query(collection(db, 'orders'), where('uid','==',user.uid)), result => {
-      const orders = result.docs.map(doc => ({ ...doc.data(), id:doc.id })).sort((a, b) =>
-        (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0)
-      );
-      setSnapshot({ uid:user.uid, orders });
-    }, error => setSnapshot({ uid:user.uid, error:error.message }));
-  }, [user]);
-  if (loading) return <p role="status">Checking your account…</p>;
-  if (!user) return <a className="pill" href="/account?next=orders">Sign in to view orders</a>;
-  if (snapshot?.uid !== user.uid) return <p role="status">Loading your orders…</p>;
-  if (snapshot.error) return <p role="alert">{snapshot.error}</p>;
-  if (!snapshot.orders.length) return <p>No orders yet.</p>;
-  return <div className="cod-orders">{snapshot.orders.map(order => <details key={order.id} open={focus === order.id || undefined}>
-    <summary>Order {order.id.slice(0, 8)} <span>{order.status || 'Placed'}</span></summary>
-    {focus === order.id && order.status === 'Placed' && <p className="sub">Your order was placed. ReStyle will confirm the delivery fee before dispatch.</p>}
-    <OrderItems items={order.items}/><PaymentDetails order={order}/>
-  </details>)}</div>;
 }
 
 const initialProduct = { name:'', category:'Blazers', price:1000, cost:500, color:'Beige', gender:'Women', style:'Formal', image:'', stock:1, condition:'Excellent' };

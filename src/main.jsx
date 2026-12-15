@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { MotionConfig, motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, ArrowUpRight, Check, Heart, ImageOff, Menu, Plus, Search, ShoppingBag, Sparkles, Trash2, X } from 'lucide-react';
 import { products as showcase, categories, money, updateShowcaseProduct } from './catalog';
-import { AuthPanel, CheckoutPanel, OrdersPanel, useCommerce } from './Commerce';
+import { AuthPanel, CheckoutPanel, useCommerce } from './Commerce';
 import RealTryOn from './RealTryOn';
 import { canTryOn } from './tryOnService';
 import './style.css';
@@ -12,7 +12,7 @@ import './presentation.css';
 const AdminWorkspace = lazy(() => import('./AdminWorkspace'));
 const CatalogLab = lazy(() => import('./CatalogLab'));
 const guestCatalog = showcase;
-const knownPages = ['shop', 'studio', 'real-tryon', 'campus', 'math-campus', 'lab', 'admin', 'account', 'orders', 'cart', 'checkout', 'wishlist'];
+const knownPages = ['shop', 'studio', 'real-tryon', 'campus', 'math-campus', 'lab', 'admin', 'account', 'cart', 'checkout', 'wishlist'];
 const pathname = window.location.pathname.replace(/^\/+|\/+$/g, '');
 const page = knownPages.includes(pathname) ? pathname : 'home';
 const adminPage = ['admin', 'campus', 'math-campus', 'lab'].includes(page);
@@ -68,7 +68,7 @@ function Header({ cart, liked }) {
   const links = [
     ['/', 'Home', page === 'home'], ['/shop', 'The shop', page === 'shop'],
     ['/studio', 'ReStyle it', ['studio','real-tryon'].includes(page)],
-    ['/orders', 'Orders', page === 'orders'], ['/admin', 'Admin', adminPage]
+    ['/admin', 'Admin', adminPage]
   ];
   return <header className="site-header">
     <a className="logo" href="/" aria-label="ReStyle AI home">re<em>style</em><i>.</i><sup>AI</sup></a>
@@ -131,7 +131,7 @@ function Home({ items, card }) {
 function Footer() {
   return <footer className="site-footer">
     <div><h2>Wear the story.<br/><em>Write your own.</em></h2><a className="pill light" href="/shop">Explore the collection <ArrowUpRight size={17}/></a></div>
-    <aside><a href="/shop">Shop the collection</a><a href="/studio">ReStyle it</a><a href="/account">Account</a><a href="/orders">Orders</a><a href="/admin">Admin sign-in</a></aside>
+    <aside><a href="/shop">Shop the collection</a><a href="/studio">ReStyle it</a><a href="/account">Account</a><a href="/admin">Admin sign-in</a></aside>
     <div className="foot-bottom"><b>re<em>style.</em> AI</b><small>ReStyle AI</small></div>
   </footer>;
 }
@@ -203,9 +203,8 @@ function App() {
       </section>}
       {page === 'checkout' && <section className="section"><h2>Secure <em>checkout.</em></h2>
         <CheckoutPanel cart={bag} user={commerce.user} loading={commerce.loading} inventoryReady={allBagItemsLive} onMessage={setToast}
-          onDone={order => { localStorage.setItem('rs-cart', '[]'); window.location.assign('/orders?order=' + encodeURIComponent(order.orderId)); }}/></section>}
-      {page === 'account' && <section className="section"><h2>Your <em>account.</em></h2><AuthPanel user={commerce.user} onMessage={setToast}/>{commerce.user && <a className="plain" href="/orders">View orders <ArrowRight size={17}/></a>}</section>}
-      {page === 'orders' && <section className="section"><h2>Your <em>orders.</em></h2><OrdersPanel user={commerce.user} loading={commerce.loading}/></section>}
+          onDone={() => setCart([])}/></section>}
+      {page === 'account' && <section className="section"><h2>Your <em>account.</em></h2><AuthPanel user={commerce.user} onMessage={setToast}/></section>}
       {adminPage && <Suspense fallback={<p className="section" role="status">Loading admin…</p>}>
         <AdminWorkspace user={commerce.user} authLoading={commerce.loading} items={items} initialTab={page === 'admin' ? 'business' : page} onMessage={setToast} renderLab={() => <CatalogLab items={items}/>}/>
       </Suspense>}
