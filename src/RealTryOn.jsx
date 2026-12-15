@@ -9,8 +9,11 @@ const ACCEPTED_PHOTOS = 'image/jpeg,image/png,image/webp';
 const GENERATION_TIMEOUT = 150_000;
 const LOCAL_TIMEOUT = 20 * 60_000;
 const LOCAL_SETUP = 'https://github.com/rebiyamalik/ReStyle-AI/blob/main/README.md#run-try-on-on-your-computer';
-const BOMBER_EXAMPLE = { path: '/try-on/example-bomber.webp', garment: 'Terracotta Bomber Jacket', model: 'IDM-VTON' };
-const KNIT_EXAMPLE = { path: '/try-on/example-knit.webp', garment: 'Cream Knit Top', model: 'FASHN VTON' };
+const SAVED_EXAMPLES = [
+  { reference: 'Men', photo: '/try-on/terracotta-bomber.jpg', photoType: 'flat-lay', path: '/try-on/example-bomber.webp', garment: 'Terracotta Bomber Jacket', model: 'IDM-VTON' },
+  { reference: 'Men', photo: '/try-on/cream-knit.jpg', photoType: 'flat-lay', path: '/try-on/example-knit.webp', garment: 'Cream Knit Top', model: 'FASHN VTON' },
+  { reference: 'Women', photo: '/try-on/blue-blazer.jpg', photoType: 'model', path: '/try-on/example-blazer.webp', garment: 'Blue Tailored Blazer', model: 'local FASHN VTON' }
+];
 
 function usePhotoUrl(file) {
   const [preview, setPreview] = useState(null);
@@ -63,9 +66,11 @@ export default function RealTryOn({ items = [], cart = [] }) {
   const person = personFile || REFERENCES[reference];
   const garment = garmentFile || active?.image;
   const photoType = photoTypeOverride ?? (garmentFile ? 'flat-lay' : active?.tryOnPhotoType ?? 'flat-lay');
-  const knitMatches = !personFile && reference === 'Men' && !garmentFile &&
-    garment === '/try-on/cream-knit.jpg' && photoType === 'flat-lay';
-  const example = knitMatches ? KNIT_EXAMPLE : BOMBER_EXAMPLE;
+  const matchingExample = !personFile && !garmentFile && SAVED_EXAMPLES.find(saved =>
+    saved.reference === reference && saved.photo === garment && saved.photoType === photoType
+  );
+  const example = matchingExample || SAVED_EXAMPLES[0];
+  const examplePerson = example.reference === 'Women' ? 'female' : 'male';
   const visibleResult = result?.person === person && result?.garment === garment && result?.photoType === photoType;
 
   useEffect(() => () => pending.current?.abort(), []);
@@ -210,7 +215,7 @@ export default function RealTryOn({ items = [], cart = [] }) {
         <h3 id="try-result-title">{visibleResult ? 'Your generated try-on' : showExample ? 'Saved model example' : 'Your try-on result'}</h3>
         <div className="realtry-canvas" aria-busy={busy}>
           {visibleResult && resultPreview ? <img src={resultPreview} alt={`AI-generated try-on for ${result.label}`} />
-            : showExample ? <img src={example.path} alt={`Saved AI-generated image of the male reference wearing the ${example.garment}`} />
+            : showExample ? <img src={example.path} alt={`Saved AI-generated image of the ${examplePerson} reference wearing the ${example.garment}`} />
             : <div><Shirt size={42} aria-hidden="true" /><p>{busy ? 'A new image will appear when the model finishes.' : 'Your generated image will appear here.'}</p></div>}
         </div>
         <div className="realtry-status" role="status">{status}{visibleResult && 'Try-on image ready.'}</div>
@@ -219,9 +224,9 @@ export default function RealTryOn({ items = [], cart = [] }) {
         {visibleResult && resultPreview && <a className="pill" href={resultPreview} download={'restyle-try-on.' + result.image.type.split('/')[1]}>
           <Download size={16} aria-hidden="true" /> Download image
         </a>}
-        {showExample && <p className="sub">Previously generated with {example.model} using the male reference and the {example.garment}.</p>}
+        {showExample && <p className="sub">Previously generated with {example.model} using the {examplePerson} reference and the {example.garment}.</p>}
         {!visibleResult && !busy && <button className="realtry-text" type="button" onClick={() => setShowExample(!showExample)}>
-          {showExample ? 'Hide saved example' : knitMatches ? 'View the saved result for this pair' : 'View a saved AI example'}
+          {showExample ? 'Hide saved example' : matchingExample ? 'View the saved result for this pair' : 'View a saved AI example'}
         </button>}
         <p className="sub">Style visualization only. The result can change garment details and cannot predict fit or sizing.</p>
         <a className="realtry-source" href={MODEL_PAGE} target="_blank" rel="noreferrer">

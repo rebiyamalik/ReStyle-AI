@@ -94,7 +94,7 @@ def main():
     parser.add_argument("--weights", required=True)
     parser.add_argument("--device", choices=["cpu", "cuda"])
     parser.add_argument("--threads", type=int, default=4)
-    parser.add_argument("--steps", type=int, choices=range(16, 51), default=28, metavar="16..50")
+    parser.add_argument("--steps", type=int, choices=range(16, 51), metavar="16..50")
     parser.add_argument("--cpu-full-resolution", action="store_true")
     args = parser.parse_args()
     torch.set_num_threads(args.threads)
@@ -103,7 +103,8 @@ def main():
         # Smaller patch grids reduce CPU sampling cost while keeping the model and weights unchanged.
         pipeline.tryon_model.input_shape = (432, 288)
         pipeline.resize_pad_fn = ResizePad((288, 432), backend="opencv")
-    uvicorn.run(make_app(pipeline, args.steps), host="127.0.0.1", port=7865)
+    steps = args.steps or (16 if pipeline.device.type == "cpu" else 28)
+    uvicorn.run(make_app(pipeline, steps), host="127.0.0.1", port=7865)
 
 
 if __name__ == "__main__":
