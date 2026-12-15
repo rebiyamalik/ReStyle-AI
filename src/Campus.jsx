@@ -1,7 +1,7 @@
 import React,{useMemo,useState,useEffect} from 'react';
 import{ResponsiveContainer,ScatterChart,Scatter,XAxis,YAxis,CartesianGrid,Tooltip,Legend,LineChart,Line,BarChart,Bar,Cell,AreaChart,Area}from'recharts';
 import{motion,AnimatePresence}from'framer-motion';
-import{Play,Pause,SkipForward,RotateCcw,GraduationCap,Database,FlaskConical,ChartNoAxesCombined,Cube,BrainCircuit,BookOpen,GitCompare,ShieldCheck,ScrollText,ExternalLink,CheckCircle2,AlertTriangle,Upload,ChevronRight}from'lucide-react';
+import{Play,Pause,SkipForward,RotateCcw,GraduationCap,Database,FlaskConical,ChartNoAxesCombined,Box,BrainCircuit,BookOpen,GitCompare,ShieldCheck,ScrollText,ExternalLink,CheckCircle2,AlertTriangle,Upload,ChevronRight}from'lucide-react';
 import{seeded,split,classify,score,comparison,centroids,pca,swiss,gradientFrames,regressionSamples,metricsRegression,naiveBayes,knn,dist,trainLinear,cart,forest,mean,preprocess,sigmoid}from'./campusEngine';
 import{lessons,quiz,datasets}from'./campusContent';import{manifoldData,classicalMDS,isomap,lle}from'./manifold';import FaceLab from './FaceLab';
 import{products}from'./catalog';
