@@ -3,10 +3,10 @@ import {
   Area, Bar, BarChart, CartesianGrid, ComposedChart, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis
 } from 'recharts';
 import { useReducedMotion } from 'framer-motion';
-import { ArrowUpRight, Download, LockKeyhole, TrendingUp } from 'lucide-react';
+import { ArrowUpRight, Download, TrendingUp } from 'lucide-react';
 import { configured, api } from '../firebase';
 import {
-  completedMonths, demoInventory, demoMonths, demoOverhead, forecast, generateDemoOrders,
+  liveMonths, demoInventory, demoMonths, demoOverhead, forecast, generateDemoOrders,
   kmeansCustomers, salesRecommendations, summarize, whatIf
 } from './analytics';
 
@@ -60,12 +60,12 @@ function Products({ products }) {
   </div>;
 }
 
-export default function BusinessDashboard({ user, presentation = false }) {
+export default function BusinessDashboard({ user, revision }) {
   const animate = !useReducedMotion();
-  const [mode, setMode] = useState('demo');
+  const [mode, setMode] = useState('live');
   const [live, setLive] = useState(null);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [reload, setReload] = useState(0);
   const [price, setPrice] = useState(1800);
   const [cost, setCost] = useState(950);
   const [units, setUnits] = useState(20);
@@ -73,13 +73,17 @@ export default function BusinessDashboard({ user, presentation = false }) {
   const [fees, setFees] = useState(0);
   const [clusters, setClusters] = useState(3);
   const [horizon, setHorizon] = useState(3);
-  const isLive = Boolean(mode === 'live' && live && user && !presentation);
-  const months = isLive ? live.months || completedMonths(new Date(live.asOf)) : demoMonths;
+  const isLive = mode === 'live';
+  const activeLive = live?.uid === user?.uid ? live?.data : null;
+  const months = isLive ? activeLive?.months || liveMonths(new Date()) : demoMonths;
   const summary = useMemo(() => isLive
-    ? summarize(live.orders, live.products, { months })
-    : summarize(demoOrders, demoInventory, { months, overhead: demoOverhead }), [isLive, live, months]);
+    ? summarize(activeLive?.orders, activeLive?.products, { months })
+    : summarize(demoOrders, demoInventory, { months, overhead: demoOverhead }), [isLive, activeLive, months]);
   const kpi = summary.kpi;
-  const prediction = useMemo(() => forecast(kpi.revenue ? summary.monthly : [], horizon), [summary.monthly, kpi.revenue, horizon]);
+  const prediction = useMemo(() => {
+    const history = isLive ? summary.monthly.slice(0, -1) : summary.monthly;
+    return forecast(history.some(month => month.revenue > 0) ? history : [], horizon);
+  }, [summary.monthly, horizon, isLive]);
   const segments = useMemo(() => kmeansCustomers(summary.customers, Math.min(clusters, summary.customers.length)), [summary.customers, clusters]);
   const recommendations = useMemo(() => salesRecommendations(summary), [summary]);
   const scenario = whatIf({ price, cost, units, shipping, fees });
@@ -91,39 +95,35 @@ export default function BusinessDashboard({ user, presentation = false }) {
   }));
 
   useEffect(() => {
-    setLive(null);
-    setMode('demo');
-  }, [user]);
-
-  async function loadLive() {
-    if (!configured || !user) return;
-    setBusy(true);
+    if (!isLive || !configured || !user) return;
+    let current = true;
     setError('');
-    try {
-      const data = await api('analytics', { user });
-      setLive(data);
-      setMode('live');
-    } catch (failure) {
-      setError(failure.message);
-    } finally {
-      setBusy(false);
-    }
-  }
+    api('analytics', { user }).then(data => {
+      if (current) setLive({ uid: user.uid, data });
+    }).catch(failure => {
+      if (current) setError(failure.message);
+    });
+    return () => { current = false; };
+  }, [user, revision, reload, isLive]);
 
   return <section className="section sales-dashboard">
     <div className="sales-heading">
       <div><p className="eyebrow">ReStyle AI · Business Intelligence</p><h2>One year in <em>sales.</em></h2>
         <p className="sub">{shortMonth(months[0])} – {shortMonth(months.at(-1))} · PKR</p></div>
-      {presentation ? <a className="plain" href="/admin?mode=live"><LockKeyhole size={16}/> Private admin</a> :
-        <div className="sales-controls"><button onClick={() => setMode('demo')} aria-pressed={!isLive}>Presentation data</button>
-          <button disabled={busy || !configured || !user} onClick={loadLive} aria-pressed={isLive}>{busy ? 'Loading…' : 'Load live data'}</button></div>}
+      <div className="sales-controls">
+        <button type="button" onClick={() => setMode('live')} aria-pressed={isLive}>Live sales</button>
+        <button type="button" onClick={() => setMode('demo')} aria-pressed={!isLive}>Sample data</button>
+        {isLive && <button type="button" onClick={() => setReload(value => value + 1)}>Refresh</button>}
+      </div>
     </div>
     <div className="sales-notice">
       <strong>{isLive ? 'Live Firebase records' : 'Simulated sales for presentation'}</strong>
-      <span>{isLive ? 'The most recent 12 completed months. Inventory shows the current snapshot.' : 'Twelve months of sample transactions based on the current shop catalog.'}</span>
+      <span>{isLive ? 'The last 12 months including this month to date. Net sales include collected delivery fees.' : 'Twelve months of sample transactions based on the current shop catalog.'}</span>
     </div>
-    {isLive && live.truncated && <p className="biz-warning">The live query reached its record limit. Totals may be incomplete.</p>}
+    {isLive && activeLive?.truncated && <p className="biz-warning">The live query reached its record limit. Totals may be incomplete.</p>}
     {error && <p role="alert" className="biz-error">{error}</p>}
+    {isLive && !activeLive && !error && <p role="status" className="sub">Loading Firebase sales…</p>}
+    {(!isLive || activeLive) && <>
     <div className="sales-kpis">
       <Card label="Net sales" value={pkr(kpi.revenue)} detail="Delivered orders after discounts" />
       <Card label="Gross profit" value={pkr(kpi.grossProfit)} detail={percent(kpi.grossMargin) + ' gross margin'} negative={kpi.grossProfit < 0} />
@@ -151,7 +151,7 @@ export default function BusinessDashboard({ user, presentation = false }) {
       <Panel title="From sales to profit">
         <dl className="sales-breakdown">
           {[
-            ['Delivered sales', kpi.revenue], ['Cost of goods sold', kpi.cogs], ['Gross profit', kpi.grossProfit],
+            ['Delivered sales', kpi.revenue], ['Included delivery fees', kpi.deliveryRevenue], ['Cost of goods sold', kpi.cogs], ['Gross profit', kpi.grossProfit],
             ['Delivery expenses', kpi.shipping], ['Other order expenses', kpi.expenses], ['Recorded overhead', kpi.overhead],
             ['Recorded profit / loss', kpi.profit]
           ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{pkr(value)}</dd></div>)}
@@ -209,13 +209,14 @@ export default function BusinessDashboard({ user, presentation = false }) {
     </details>
     <div className="sales-export">
       <button className="pill" onClick={() => exportCSV('restyle-' + (isLive ? 'live' : 'simulation') + '-monthly.csv', [
-        ['month', 'net_sales_pkr', 'cogs_pkr', 'gross_profit_pkr', 'shipping_pkr', 'other_order_expenses_pkr', 'overhead_pkr', 'recorded_profit_pkr', 'units', 'delivered_orders'],
-        ...summary.monthly.map(row => [row.month, row.revenue, row.cogs, row.grossProfit, row.shipping, row.expenses, row.overhead, row.profit, row.units, row.orders])
+        ['month', 'net_sales_pkr', 'included_delivery_fees_pkr', 'cogs_pkr', 'gross_profit_pkr', 'shipping_pkr', 'other_order_expenses_pkr', 'overhead_pkr', 'recorded_profit_pkr', 'units', 'delivered_orders'],
+        ...summary.monthly.map(row => [row.month, row.revenue, row.deliveryRevenue, row.cogs, row.grossProfit, row.shipping, row.expenses, row.overhead, row.profit, row.units, row.orders])
       ])}><Download size={16}/> Export monthly CSV</button>
       <button className="plain" onClick={() => exportCSV('restyle-' + (isLive ? 'live' : 'simulation') + '-products.csv', [
         ['product', 'category', 'units', 'sales_pkr', 'acquisition_cost_pkr', 'gross_profit_pkr', 'gross_margin_pct'],
         ...summary.products.map(row => [row.name, row.category, row.units, row.revenue, row.cost, row.grossProfit, row.grossMargin])
       ])}>Export product CSV <ArrowUpRight size={16}/></button>
     </div>
+    </>}
   </section>;
 }

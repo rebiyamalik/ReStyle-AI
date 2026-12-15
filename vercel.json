@@ -1,4 +1,23 @@
 {
-  "redirects": [{ "source": "/avatar", "destination": "/studio", "permanent": true }],
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+  "redirects": [
+    {
+      "source": "/avatar",
+      "destination": "/studio",
+      "permanent": true
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ],
+  "functions": {
+    "api/order.js": {
+      "maxDuration": 30
+    },
+    "api/admin.js": {
+      "maxDuration": 30
+    }
+  }
 }

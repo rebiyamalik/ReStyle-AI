@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
-import { completedMonths } from '../src/commerce/analytics.js';
+import { liveMonths } from '../src/commerce/analytics.js';
 import { app, verify, fail } from './_firebase.js';
+import { orderFinancialData, readOrderFinancials } from './_order-financials.js';
 
 const ORDER_LIMIT = 2000;
 const PRODUCT_LIMIT = 1000;
@@ -12,9 +13,9 @@ export default async function handler(req, res) {
     const admin = await verify(req, true);
     const db = app().firestore();
     const asOf = new Date();
-    const months = completedMonths(asOf);
+    const months = liveMonths(asOf);
     const start = new Date(months[0] + '-01T00:00:00Z');
-    const end = new Date(Date.UTC(asOf.getUTCFullYear(), asOf.getUTCMonth(), 1));
+    const end = new Date(Date.UTC(asOf.getUTCFullYear(), asOf.getUTCMonth() + 1, 1));
     const collection = db.collection('orders');
     const byDate = field => collection.where(field, '>=', start).where(field, '<', end)
       .orderBy(field, 'desc').limit(ORDER_LIMIT + 1).get();
@@ -24,13 +25,16 @@ export default async function handler(req, res) {
     ]);
     const orderDates = [created, delivered, closed];
     const documents = new Map(orderDates.flatMap(snapshot => snapshot.docs.slice(0, ORDER_LIMIT)).map(doc => [doc.id, doc]));
-    const orders = [...documents.values()].map(doc => {
+    const orderDocs = [...documents.values()];
+    const financials = await readOrderFinancials(db, orderDocs);
+    const orders = orderDocs.map(doc => {
       const data = doc.data();
+      const {items,shippingCost,orderExpense} = orderFinancialData(data,financials.get(doc.id));
       const uid = data.uid ? createHash('sha256').update(admin.aud + ':' + String(data.uid)).digest('hex').slice(0, 16) : 'unknown';
       return {
         id: doc.id, uid, status: data.status || 'Placed',
-        items: (data.items || []).map(({ id, name, category, quantity, price, cost }) => ({ id, name, category, quantity, price, cost })),
-        total: data.total || 0, discount: data.discount || 0, shippingCost: data.shippingCost || 0, orderExpense: data.orderExpense || 0,
+        items: items.map(({ id, name, category, quantity, price, cost }) => ({ id, name, category, quantity, price, cost })),
+        total: data.total || 0, deliveryFee: data.deliveryFee ?? 0, discount: data.discount || 0, shippingCost, orderExpense,
         createdAt: serializeDate(data.createdAt), deliveredAt: serializeDate(data.deliveredAt), closedAt: serializeDate(data.closedAt)
       };
     });

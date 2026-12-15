@@ -18,6 +18,8 @@ export function completedMonths(asOf = new Date()) {
   });
 }
 
+export const liveMonths = asOf => [...completedMonths(asOf).slice(1), isoDay(asOf).slice(0, 7)];
+
 export const demoMonths = completedMonths(new Date('2026-01-01T00:00:00Z'));
 export const demoOverhead = Object.fromEntries(demoMonths.map(month => [month, 6500]));
 export const demoInventory = catalog.map((product, index) => ({
@@ -56,7 +58,7 @@ export function generateDemoOrders(seed = 47, count = 264) {
 }
 
 function newPeriod(month = '') {
-  return { month, revenue: 0, cogs: 0, shipping: 0, expenses: 0, overhead: 0, discounts: 0, units: 0, orders: 0 };
+  return { month, revenue: 0, deliveryRevenue: 0, cogs: 0, shipping: 0, expenses: 0, overhead: 0, discounts: 0, units: 0, orders: 0 };
 }
 
 function addLine(map, key, label, item, quantity) {
@@ -87,7 +89,8 @@ export function summarize(orders = [], products = [], { months, overhead = {} } 
     else if (cancelled) counts.cancelledOrders += 1;
     else counts.pendingOrders += 1;
 
-    const total = delivered ? num(order.total) : 0;
+    const deliveryRevenue = delivered ? num(order.deliveryFee) : 0;
+    const total = delivered ? num(order.total) + deliveryRevenue : 0;
     let cogs = 0, units = 0;
     if (delivered) {
       for (const item of order.items || []) {
@@ -108,6 +111,7 @@ export function summarize(orders = [], products = [], { months, overhead = {} } 
     }
     for (const period of [monthly.get(month), days.get(day)]) {
       period.revenue += total;
+      period.deliveryRevenue += deliveryRevenue;
       period.cogs += cogs;
       period.shipping += num(order.shippingCost);
       period.expenses += num(order.orderExpense);
@@ -128,7 +132,7 @@ export function summarize(orders = [], products = [], { months, overhead = {} } 
   });
   const monthRows = [...monthly.values()].sort((a, b) => a.month.localeCompare(b.month));
   for (const period of monthRows) {
-    for (const key of ['revenue', 'cogs', 'shipping', 'expenses', 'overhead', 'discounts', 'units', 'orders']) sum[key] += period[key];
+    for (const key of ['revenue', 'deliveryRevenue', 'cogs', 'shipping', 'expenses', 'overhead', 'discounts', 'units', 'orders']) sum[key] += period[key];
   }
   const totals = periodTotals(sum);
   const inventory = products.map(product => ({

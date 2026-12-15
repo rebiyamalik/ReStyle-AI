@@ -1,6 +1,6 @@
 # ReStyle AI — Sustainable Fashion + Machine Learning + Business Intelligence
 
-ReStyle AI is a React/Vite website combining a white animated thrift shop, photographic try-on, a mathematical machine-learning campus, and commerce analytics.
+ReStyle AI is a React/Vite website combining an animated cream-and-plum thrift shop, photographic try-on, a mathematical machine-learning campus, and commerce analytics.
 
 ## Competition links
 
@@ -8,18 +8,17 @@ ReStyle AI is a React/Vite website combining a white animated thrift shop, photo
 - **Photo try-on:** /studio (also /real-tryon)
 - **MATH 461 Campus:** /campus
 - **Advanced Math Campus:** /math-campus
-- **12-month sales presentation:** /admin
-- **Private Firebase admin:** /admin?mode=live
+- **Private sales, inventory and order management:** /admin
 - **Customer account:** /account
 - **Checkout:** /checkout
 
 ## Sales presentation and financial assumptions
 
-The public `/admin` presentation uses **simulated January–December 2025 sales** generated from the current catalog. The demo includes delivery, cancellation and return outcomes, and PKR 6,500 of assumed overhead per month. It is generated separately from inventory and order records in Firestore. The presentation needs no sign-in and can export monthly and per-product aggregates as CSV.
+The administrator signs in at `/admin` to view live Firebase sales, order management, graphs, and CSV exports. A separate **Sample data** option under the same admin sign-in uses simulated January–December 2025 sales and assumed monthly overhead. Sample orders are never written to live inventory or orders.
 
-The private dashboard uses the most recent 12 completed calendar months in UTC. Delivered orders are reported by delivery date. Returned or cancelled orders use their closure date when available. Other orders use their creation date. A returned order is excluded from recognized sales in this operational report. For accounting with historical refund entries, retain the original sale and record a separate dated refund in the ledger.
+The private dashboard uses 12 UTC calendar months including this month to date. Forecast training excludes the incomplete current month. Delivered orders are reported by delivery date. Returned or cancelled orders use their closure date when available. Other orders use their creation date. A returned order is excluded from recognized sales in this operational report. For accounting with historical refund entries, retain the original sale and record a separate dated refund in the ledger.
 
-- **Net sales** is delivered order revenue after recorded discounts. **COGS** is the acquisition cost recorded on delivered line items.
+- **Net sales** includes delivered merchandise revenue after recorded discounts and collected delivery fees. **COGS** is the acquisition cost recorded on delivered line items.
 - **Gross profit** is net sales minus COGS. **Recorded profit or loss** further subtracts shipping, other recorded order expenses and any modeled overhead. Live estimates omit overhead, taxes and other expenses whenever they have not been recorded.
 - The dashboard includes gross and recorded-profit margins, AOV, repeat purchase, returns, cancellations, stock value, product-level gross profitability and actionable sales experiments. Product gross profit does not allocate order expenses.
 - Compare the recommendation against a baseline with a small test. Forecasting uses a linear trend with a time-ordered holdout, reporting MAE and RMSE. The what-if calculator uses unit contribution to compute break-even.
@@ -34,10 +33,16 @@ The storefront can be demonstrated on the free Vercel deployment without Firebas
 2. Add the four `VITE_FIREBASE_*` public web configuration variables from `.env.example` to the existing Vercel project. Add `FIREBASE_SERVICE_ACCOUNT_JSON` or the three individual server-only variables from that file as sensitive Vercel secrets. Redeploy after changing the build-time variables.
 3. Publish the repository's `firestore.rules` to that project with `firebase deploy --only firestore:rules --project <project-id>`. The public catalog API returns product listings without acquisition costs. Firestore clients can read their own orders. Direct inventory access, writes and analytics are admin-restricted.
 4. Create the admin user in the dedicated project. From a trusted terminal with Google Application Default Credentials and permissions to manage Firebase Auth, run `node scripts/grant-admin.mjs <project-id> <email>`. Then sign out and back in. The script preserves any existing custom claims.
-5. Sign in at `/admin?mode=live` and add confirmed, owned inventory. Showcase products, images and sales remain demonstration material until the owner verifies stock and reuse rights. Preserve existing live orders while importing any historical records.
+5. Sign in at `/admin` and add confirmed, owned inventory. Showcase products, images and sales remain demonstration material until the owner verifies stock and reuse rights. Preserve existing live orders while importing any historical records.
 6. Verify ordering and server-side inventory reservation with a known test account and a test product. Check that cancellation or return restores stock and that delivered revenue and expenses appear in the private report.
 
-The customer may order only while signed in and only for products existing in the shared backend. Checkout computes total from Firestore, never trusting browser-supplied prices, and uses a transaction to reserve stock. Orders remain in status Placed pending admin handling.
+### Cash on delivery and owner emails
+
+1. A signed-in customer orders products from live inventory. The server checks the current price and stock, then reserves units and creates the order transactionally. The customer sees the new order and its payment summary under **Orders**.
+2. In **Admin → Business Intelligence → Live orders and payments**, contact the customer to agree the delivery fee. Record the fee when confirming, including zero when delivery is free. Dispatch after confirmation.
+3. At delivery, record the cash actually collected. The app checks it equals the item subtotal plus the quoted fee before marking the order delivered and including it in live sales. Record courier expenses separately from the fee paid by the customer. If an order is returned, record the cash refund when it is paid.
+4. The site attempts two owner notifications, one when the order is placed and one when cash is recorded. Both go to **rebiyaismail86@gmail.com**. The email includes the items, payment totals and a link to the private order. Delivery contact details stay in admin.
+5. To enable Gmail delivery, create a [Google app password](https://support.google.com/accounts/answer/185833) for that Gmail account and save it as Vercel's **sensitive Production** variable `ORDER_GMAIL_APP_PASSWORD`. Redeploy, then use **Retry email** next to a pending or failed notification. Existing orders and payment records remain saved if email delivery is unavailable.
 
 ## Machine learning
 
