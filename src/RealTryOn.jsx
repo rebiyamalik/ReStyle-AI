@@ -5,7 +5,8 @@ import { money } from './catalog';
 import { DEFAULT_MODELS } from './referenceModels';
 import { canTryOn, checkLocalRunner, generateTryOn, MODEL_PAGE, validatePhoto } from './tryOnService';
 
-const REFERENCES = { Women: '/try-on/women-reference.png', Men: DEFAULT_MODELS.Men };
+const REFERENCES = { Women: '/try-on/women-hd.webp', Men: '/try-on/men-hd.webp' };
+const EXAMPLE_ORIGINALS = { Women: '/try-on/women-reference.png', Men: DEFAULT_MODELS.Men };
 const ACCEPTED_PHOTOS = 'image/jpeg,image/png,image/webp';
 const GENERATION_TIMEOUT = 150_000;
 const LOCAL_TIMEOUT = 20 * 60_000;
@@ -51,6 +52,7 @@ export default function RealTryOn({ items = [], cart = [], bag = cart, liked = [
   const [status, setStatus] = useState('');
   const [past, setPast] = useState([]);
   const [compareId, setCompareId] = useState('');
+  const [showArchive, setShowArchive] = useState(false);
   const [failedExample, setFailedExample] = useState('');
   const mirror = useRef(null);
   const [localRunner, setLocalRunner] = useState(null);
@@ -79,6 +81,7 @@ export default function RealTryOn({ items = [], cart = [], bag = cart, liked = [
   useEffect(() => () => pending.current?.abort(), []);
 
   function clearOutput() {
+    setShowArchive(false);
     setResult(null);
     setError('');
     setStatus('');
@@ -158,7 +161,7 @@ export default function RealTryOn({ items = [], cart = [], bag = cart, liked = [
 
   const current = garmentFile ? null : active;
   const original = personFile ? personPreview : person;
-  const saved = !busy && !visibleResult && matchingExample && failedExample!==matchingExample.path ? matchingExample : null;
+  const saved = showArchive && !busy && !visibleResult && matchingExample && failedExample!==matchingExample.path ? matchingExample : null;
   const after = visibleResult ? resultPreview : saved?.path;
   const options = past.filter(x=>x.person===person && garments.some(p=>p.id===x.id && p.image===x.garment));
   const compare = options.find(x=>x.id===compareId && x.id!==current?.id);
@@ -187,7 +190,7 @@ export default function RealTryOn({ items = [], cart = [], bag = cart, liked = [
     </div>
     <div className="mr-grid">
       <section ref={mirror} className="mr-left" aria-label="Photo comparison">
-        <Comparison key={[label,Boolean(after),compareId,reference].join('-')} before={second || original}
+        <Comparison key={[label,Boolean(after),compareId,reference].join('-')} before={saved ? EXAMPLE_ORIGINALS[reference] : second || original}
           after={after} busy={busy} saved={saved} first={compare?.label || 'Original'} label={label}
           onFailure={()=>{
             if (saved) setFailedExample(saved.path);
@@ -197,8 +200,12 @@ export default function RealTryOn({ items = [], cart = [], bag = cart, liked = [
           onPersonFailure={()=>{if(personFile){selectReference(reference);setError('Choose another JPG, PNG or WebP photo.');}}}
         />
         <div className="mr-feedback" role="status">{status || (visibleResult && 'Your preview is ready.') ||
-          (saved && 'Saved AI example · '+saved.model+' · '+saved.garment) ||
+          (saved && 'Earlier reference photo · '+saved.model+' · '+saved.garment) ||
           (!busy && (personFile ? 'Your original photo. Generate a preview to see the change.' : 'Reference photo. Generate a preview or upload your own photo.'))}</div>
+        {matchingExample && !visibleResult && !busy && failedExample!==matchingExample.path &&
+          <button className="mr-text" onClick={()=>{setCompareId('');setShowArchive(!showArchive);}}>
+            {saved ? 'Back to HD photo' : 'View earlier try-on example'}
+          </button>}
         {busy && <button className="mr-text" onClick={stopWaiting}>Stop waiting</button>}
         {error && <div className="realtry-error" role="alert">{error}</div>}
         {visibleResult && resultPreview && <a className="mr-text" href={resultPreview} download={'restyle-try-on.'+result.image.type.split('/')[1]}><Download size={15}/> Download preview</a>}
@@ -206,7 +213,7 @@ export default function RealTryOn({ items = [], cart = [], bag = cart, liked = [
           <p>Up to six catalog looks in this tab. Changing your photo clears these looks.</p>
           {options.map(x=><button key={x.id} disabled={busy} aria-pressed={current?.id===x.id && !!visibleResult}
             onClick={()=>choose(garments.find(p=>p.id===x.id))}>{x.label}</button>)}
-          {after && options.some(x=>x.id!==current?.id) && <label>Compare with
+          {visibleResult && after && options.some(x=>x.id!==current?.id) && <label>Compare with
             <select disabled={busy} value={compare?.id || ''} onChange={e=>setCompareId(e.target.value)}>
               <option value="">Original photo</option>
               {options.filter(x=>x.id!==current?.id).map(x=><option key={x.id} value={x.id}>{x.label}</option>)}
@@ -247,7 +254,7 @@ export default function RealTryOn({ items = [], cart = [], bag = cart, liked = [
           {!garment && <p>Choose a different piece or upload your own top.</p>}
           <div className="mr-custom"><PhotoUpload onChange={file=>{setPhotoTypeOverride(null);selectUpload(file,setGarmentFile);}}>Upload a garment</PhotoUpload>
           {garmentFile && <button className="mr-text" onClick={()=>{clearOutput();setGarmentFile(null);setPhotoTypeOverride(null);}}>Remove garment</button>}
-          {modelExample && !matchingExample && !personFile && <button className="mr-text" onClick={()=>selectReference(modelExample.reference)}>See saved example on {modelExample.reference==='Men'?'male':'female'} model</button>}</div>
+          {modelExample && !matchingExample && !personFile && <button className="mr-text" onClick={()=>{selectReference(modelExample.reference);setShowArchive(true);}}>See saved example on {modelExample.reference==='Men'?'male':'female'} model</button>}</div>
           {garment && <details open={garmentFile ? true : undefined}><summary>Garment photo type</summary>
             <select aria-label="Garment photo type" value={photoType} onChange={e=>{clearOutput();setPhotoTypeOverride(e.target.value);}}>
               <option value="flat-lay">Garment on its own</option><option value="model">Garment worn by a model</option>
