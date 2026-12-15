@@ -42,7 +42,7 @@ function assemble(cart,suggestions,look){
   }
   return result;
 }
-export default function Studio({items,cart,add,go}){
+export default function Studio({items,cart,add,go,onAddLook}){
   const[gender,G]=useState('Women'),[style,S]=useState('Minimalist'),[budget,B]=useState(5000),[look,L]=useState(0),[picked,P]=useState(null),[modelError,E]=useState(false);
   const choices=useMemo(()=>recommend(items,cart,style,budget,gender),[items,cart,style,budget,gender]);
   const outfits=useMemo(()=>Array.from({length:4},(_,i)=>assemble(cart,choices,i)),[cart,choices]);
@@ -95,7 +95,7 @@ export default function Studio({items,cart,add,go}){
           {!selected.length&&<div className="styler-note">No available pieces for this selection.</div>}
         </div>
         <div className="outfit-total"><span>ALL PIECES</span><strong>{money(total)}</strong></div>
-        <button className="pill wide" onClick={()=>{selected.filter(p=>!cart.some(c=>c.id===p.id)).forEach(add);go('cart')}}>Add this look to bag <ShoppingBag size={17}/></button>
+        <button className="pill wide" onClick={()=>{onAddLook(selected)}}>Add this look to bag <ShoppingBag size={17}/></button>
         <button className="plain" onClick={()=>go('shop')}>Shop the collection →</button>
       </aside>
     </div>
