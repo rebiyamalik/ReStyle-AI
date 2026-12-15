@@ -1,19 +1,13 @@
 import React,{useMemo,useState} from 'react';
 import {Sparkles,Upload,ExternalLink,RefreshCcw,Download,Shirt} from 'lucide-react';
-import {garmentType} from './AvatarBase';
 import {money} from './catalog';
 
-const SPACE='zhengchong/CatVTON';
-const SPACE_URL='https://huggingface.co/spaces/zhengchong/CatVTON';
-const kindOf=p=>p?.category==='Dresses'?'overall':['Pants','Trousers'].includes(p?.category)?'lower':'upper';
+const SPACE='yisol/IDM-VTON';
+const SPACE_URL='https://huggingface.co/spaces/yisol/IDM-VTON';
 const allowed=p=>['Dresses','Blazers','Pants','Trousers','Tops','Shirts'].includes(p.category);
 const PHOTO='https://images.unsplash.com/photo-1539109136881-3be0616acf4b?w=960&q=85';
 const SAMPLE_MAN='https://images.unsplash.com/photo-1617127365659-c47fa864d8bc?w=960&q=85';
 
-async function emptyMask(){
-  const canvas=document.createElement('canvas');canvas.width=768;canvas.height=1024;
-  return new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('Could not prepare mask')),'image/png'));
-}
 function urlOf(o){
  if(typeof o==='string'&&/^https?:\/\//.test(o))return o;
  if(o?.url)return o.url;
@@ -29,27 +23,24 @@ export default function RealTryOn({items=[],cart=[],go}){
  async function run(){
   if(!active){E('Select a dress, jacket, top or bottom first.');return}
   if(!personFile&&!personURL){E('Choose a full-body person photo first.');return}
+  if(!['Blazers','Tops','Shirts'].includes(active.category)){E('This hosted auto-mask supports upper-body clothing only. For dresses and trousers use the linked IDM-VTON demo with a painted mask.');return}
   B(true);E('');ST('Connecting to the shared free GPU…');
   try{
    const {Client,handle_file}=await import('@gradio/client');
    const client=await Client.connect(SPACE);
    ST('Preparing human and clothing images…');
-   const masked=await emptyMask();
    const person=handle_file(chain&&result?result:(personFile||personURL));
-   const imageEditor={background:person,layers:[handle_file(masked)],composite:person};
-   const info=await client.view_api();
-   const endpoints={...info.named_endpoints,...info.unnamed_endpoints};
-   const compatible=Object.entries(endpoints).filter(([name,obj])=>obj?.parameters?.length===7);
-   const endpoint=compatible.find(([name,obj])=>obj.parameters.some(x=>String(x.label||'').toLowerCase().includes('cloth type')))?.[0]||compatible[0]?.[0];
-   if(!endpoint)throw Error('The public AI service changed its API. Open its standalone demo using the link below.');
-   ST('Generating a photorealistic garment try-on…');
-   const response=await client.predict(endpoint,[imageEditor,handle_file(garmentFile||active.image),kindOf(active),35,2.5,42,'result only']);
-   const generated=urlOf(response?.data??response);
+   const imageEditor={background:person,layers:[],composite:null};
+   ST('Generating a photorealistic garment try-on on the shared GPU…');
+   // IDM-VTON's public demo API: human image, garment, description, auto-mask,
+   // auto-crop, denoising steps, seed. Auto-mask is designed for upper clothing.
+   const response=await client.predict('/tryon',[imageEditor,handle_file(garmentFile||active.image),active.name||'fashion clothing',true,true,30,42]);
+   const generated=urlOf(response?.data?.[0]??response?.data??response);
    if(!generated)throw Error('The AI service returned no usable image. Try its demo directly.');
    R(generated);L(active);C(false);ST('Try-on generated. This is a visual simulation, not an accurate sizing guarantee.');
   }catch(e){
     const msg=String(e?.message||e);
-    const lower=msg.toLowerCase();const isUnavailable=/quota|too many requests|gpu unavailable|rate.limit|space is sleeping|503|queue full|out of memory|zero gpu|zerogpu/.test(lower);E(isUnavailable?'The free hosted inference service is unavailable or quota-limited. '+msg.slice(0,240):'Generation failed: '+msg.slice(0,350));
+    const lower=msg.toLowerCase();const isUnavailable=/quota|too many requests|gpu unavailable|rate.limit|space is sleeping|503|queue full|out of memory|zero gpu|zerogpu/.test(lower);E(isUnavailable?'The shared try-on GPU is unavailable or at its free capacity right now. Open the IDM-VTON demo below to check its status. Details: '+msg.slice(0,160):'The try-on service could not generate an image. Details: '+msg.slice(0,250));
     ST('');
   }finally{B(false)}
  }
@@ -69,15 +60,15 @@ export default function RealTryOn({items=[],cart=[],go}){
     <aside className="realtry-garment"><p className="eyebrow">02 / SELECT THE EXACT PRODUCT</p><h3>What will they wear?</h3>
       <div className="realtry-items">{garments.map(p=><button key={p.id} className={active?.id===p.id?'active':''} onClick={()=>{CH(p.id);R(null)}}><img src={p.image} alt={p.name}/><span><b>{p.name}</b><small>{p.category} · {money(p.price)}</small></span></button>)}</div>
       <label className="realtry-upload"><Upload size={17}/> Upload your own garment photo<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{const file=e.target.files?.[0];if(file&&file.size<=8*1024*1024){GF(file);GU(URL.createObjectURL(file));R(null)}else if(file){E('Garment photo must be under 8 MB.')}}}/></label>{garmentFile&&<div className="realtry-garment-upload"><img src={garmentURL} alt="Your uploaded garment"/><span>Using your actual garment image <button onClick={()=>{GF(null);GU('')}}>Remove</button></span></div>}{result&&<button className="realtry-repeat" onClick={()=>{C(true);ST('The next generation will use this result as the person image. Select the next upper or lower garment.')}}>Use this result as the model for another garment</button>}<button className="pill wide" disabled={busy||!active} onClick={run}><Sparkles size={17}/>{busy?'AI generating…':'Generate real try-on'}</button>
-      <p className="sub">One garment per generation; you can apply a second garment to the generated result, although quality may deteriorate. Dresses = full body, jackets/tops = upper body, trousers = lower body. Jewellery, watches and bags require another specialized system.</p>
+      <p className="sub">The free IDM-VTON API provides an automatic mask designed for tops and jackets. For dresses and trousers, open the original demo and draw the correct clothing mask manually. Jewellery, watches and bags aren't supported. One garment at a time.</p>
     </aside>
     <div className="realtry-result"><p className="eyebrow">03 / GENERATED RESULT</p><h3>{result?'Your AI outfit':'Your new look appears here'}</h3>
       <div className="realtry-canvas">{result?<img src={result} alt={'AI-generated person wearing '+last?.name}/>:<div><Shirt size={50}/><p>{busy?'The model is working on your images…':'Select a human and a garment to start.'}</p></div>}</div>
       {busy&&<p className="realtry-status" role="status">{step}</p>}
       {result&&<><p className="sub">{step}</p><a className="pill" href={result} target="_blank" rel="noreferrer"><Download size={16}/> Open generated image</a></>}
       {error&&<div className="realtry-error" role="alert">{error}</div>}
-      <a className="realtry-source" href={SPACE_URL} target="_blank" rel="noopener noreferrer">Open the original CatVTON demo <ExternalLink size={14}/></a>
-      <p className="sub">The publicly hosted model may be offline, rate-limited, or require Hugging Face login; generation cannot be guaranteed. This is a generated style preview; it does not establish true fabric drape, size or fit.</p>
+      <a className="realtry-source" href={SPACE_URL} target="_blank" rel="noopener noreferrer">Open IDM-VTON directly <ExternalLink size={14}/></a>
+      <p className="sub">IDM-VTON is hosted by an independent third party on shared ZeroGPU hardware. It may be unavailable, require login or reach a usage limit. Generation cannot be guaranteed. This is a generated style preview; it does not establish true fabric drape, size or fit.</p>
     </div>
   </div>
  </section>
