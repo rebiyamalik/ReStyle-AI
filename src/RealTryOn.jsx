@@ -23,19 +23,19 @@ function urlOf(o){
  return null;
 }
 export default function RealTryOn({items=[],cart=[],go}){
- const [personFile,PF]=useState(null),[personURL,PU]=useState(PHOTO),[gender,G]=useState('Women'),[chosen,CH]=useState(null),[result,R]=useState(null),[error,E]=useState(''),[busy,B]=useState(false),[step,ST]=useState(''),[last,L]=useState(null);
+ const [personFile,PF]=useState(null),[personURL,PU]=useState(PHOTO),[garmentFile,GF]=useState(null),[garmentURL,GU]=useState(''),[chain,C]=useState(false),[gender,G]=useState('Women'),[chosen,CH]=useState(null),[result,R]=useState(null),[error,E]=useState(''),[busy,B]=useState(false),[step,ST]=useState(''),[last,L]=useState(null);
  const garments=useMemo(()=>[...new Map([...cart,...items].filter(allowed).map(p=>[p.id,p])).values()],[cart,items]);
  const active=garments.find(p=>p.id===chosen)||garments[0];
  async function run(){
   if(!active){E('Select a dress, jacket, top or bottom first.');return}
   if(!personFile&&!personURL){E('Choose a full-body person photo first.');return}
-  B(true);E('');R(null);ST('Connecting to the shared free GPU…');
+  B(true);E('');ST('Connecting to the shared free GPU…');
   try{
    const {Client,handle_file}=await import('@gradio/client');
    const client=await Client.connect(SPACE);
    ST('Preparing human and clothing images…');
    const masked=await emptyMask();
-   const person=handle_file(personFile||personURL);
+   const person=handle_file(chain&&result?result:(personFile||personURL));
    const imageEditor={background:person,layers:[handle_file(masked)],composite:person};
    const info=await client.view_api();
    const endpoints={...info.named_endpoints,...info.unnamed_endpoints};
@@ -43,10 +43,10 @@ export default function RealTryOn({items=[],cart=[],go}){
    const endpoint=compatible.find(([name,obj])=>obj.parameters.some(x=>String(x.label||'').toLowerCase().includes('cloth type')))?.[0]||compatible[0]?.[0];
    if(!endpoint)throw Error('The public AI service changed its API. Open its standalone demo using the link below.');
    ST('Generating a photorealistic garment try-on…');
-   const response=await client.predict(endpoint,[imageEditor,handle_file(active.image),kindOf(active),35,2.5,42,'result only']);
-   const generated=urlOf(response);
+   const response=await client.predict(endpoint,[imageEditor,handle_file(garmentFile||active.image),kindOf(active),35,2.5,42,'result only']);
+   const generated=urlOf(response?.data??response);
    if(!generated)throw Error('The AI service returned no usable image. Try its demo directly.');
-   R(generated);L(active);ST('Try-on generated. This is a visual simulation, not an accurate sizing guarantee.');
+   R(generated);L(active);C(false);ST('Try-on generated. This is a visual simulation, not an accurate sizing guarantee.');
   }catch(e){
     const msg=String(e?.message||e);
     E(/quota|time|exceeded|503|GPU|busy|rate|space is/.test(msg.toLowerCase())?'The shared free GPU is busy, sleeping or has reached its quota. Use the standalone demo, or try again when capacity is available.':msg);
@@ -68,8 +68,8 @@ export default function RealTryOn({items=[],cart=[],go}){
     </aside>
     <aside className="realtry-garment"><p className="eyebrow">02 / SELECT THE EXACT PRODUCT</p><h3>What will they wear?</h3>
       <div className="realtry-items">{garments.map(p=><button key={p.id} className={active?.id===p.id?'active':''} onClick={()=>{CH(p.id);R(null)}}><img src={p.image} alt={p.name}/><span><b>{p.name}</b><small>{p.category} · {money(p.price)}</small></span></button>)}</div>
-      <button className="pill wide" disabled={busy||!active} onClick={run}><Sparkles size={17}/>{busy?'AI generating…':'Generate real try-on'}</button>
-      <p className="sub">One garment per generation. Dresses = full body, jackets/tops = upper body, trousers = lower body. Jewellery, watches and bags require another specialized system.</p>
+      <label className="realtry-upload"><Upload size={17}/> Upload your own garment photo<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{const file=e.target.files?.[0];if(file&&file.size<=8*1024*1024){GF(file);GU(URL.createObjectURL(file));R(null)}else if(file){E('Garment photo must be under 8 MB.')}}}/></label>{garmentFile&&<div className="realtry-garment-upload"><img src={garmentURL} alt="Your uploaded garment"/><span>Using your actual garment image <button onClick={()=>{GF(null);GU('')}}>Remove</button></span></div>}{result&&<button className="realtry-repeat" onClick={()=>{C(true);ST('The next generation will use this result as the person image. Select the next upper or lower garment.')}}>Use this result as the model for another garment</button>}<button className="pill wide" disabled={busy||!active} onClick={run}><Sparkles size={17}/>{busy?'AI generating…':'Generate real try-on'}</button>
+      <p className="sub">One garment per generation; you can apply a second garment to the generated result, although quality may deteriorate. Dresses = full body, jackets/tops = upper body, trousers = lower body. Jewellery, watches and bags require another specialized system.</p>
     </aside>
     <div className="realtry-result"><p className="eyebrow">03 / GENERATED RESULT</p><h3>{result?'Your AI outfit':'Your new look appears here'}</h3>
       <div className="realtry-canvas">{result?<img src={result} alt={'AI-generated person wearing '+last?.name}/>:<div><Shirt size={50}/><p>{busy?'The model is working on your images…':'Select a human and a garment to start.'}</p></div>}</div>
@@ -77,7 +77,7 @@ export default function RealTryOn({items=[],cart=[],go}){
       {result&&<><p className="sub">{step}</p><a className="pill" href={result} target="_blank" rel="noreferrer"><Download size={16}/> Open generated image</a></>}
       {error&&<div className="realtry-error" role="alert">{error}</div>}
       <a className="realtry-source" href={SPACE_URL} target="_blank" rel="noopener noreferrer">Open the original CatVTON demo <ExternalLink size={14}/></a>
-      <p className="sub">Free GPU availability is controlled by Hugging Face, not by ReStyle AI. This is a generated style preview; it does not establish true fabric drape, size or fit.</p>
+      <p className="sub">The publicly hosted model may be offline, rate-limited, or require Hugging Face login; generation cannot be guaranteed. This is a generated style preview; it does not establish true fabric drape, size or fit.</p>
     </div>
   </div>
  </section>
