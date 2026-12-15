@@ -20,7 +20,7 @@
     "firebase-admin": "^13.0.0",
     "@tensorflow/tfjs": "^4.22.0",
     "@tensorflow-models/mobilenet": "^2.1.1",
-    "@gradio/client": "^1.21.0"
+    "@gradio/client": "^2.8.0"
   },
   "engines": {
     "node": "22.x"
