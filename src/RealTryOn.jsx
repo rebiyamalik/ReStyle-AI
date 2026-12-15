@@ -49,7 +49,7 @@ export default function RealTryOn({items=[],cart=[],go}){
    R(generated);L(active);C(false);ST('Try-on generated. This is a visual simulation, not an accurate sizing guarantee.');
   }catch(e){
     const msg=String(e?.message||e);
-    E(/quota|time|exceeded|503|GPU|busy|rate|space is/.test(msg.toLowerCase())?'The shared free GPU is busy, sleeping or has reached its quota. Use the standalone demo, or try again when capacity is available.':msg);
+    const lower=msg.toLowerCase();const isUnavailable=/quota|too many requests|gpu unavailable|rate.limit|space is sleeping|503|queue full|out of memory|zero gpu|zerogpu/.test(lower);E(isUnavailable?'The free hosted inference service is unavailable or quota-limited. '+msg.slice(0,240):'Generation failed: '+msg.slice(0,350));
     ST('');
   }finally{B(false)}
  }
