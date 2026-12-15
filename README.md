@@ -1,6 +1,6 @@
 # ReStyle AI — Sustainable Fashion + Machine Learning + Business Intelligence
 
-ReStyle AI is a React/Vite website combining an animated thrift shop, a mathematical machine-learning campus, interactive garment styling, and an administrator commerce analytics system.
+ReStyle AI is a React/Vite website combining a white animated thrift shop, photographic try-on, a mathematical machine-learning campus, and commerce analytics.
 
 ## Competition links
 
@@ -8,38 +8,34 @@ ReStyle AI is a React/Vite website combining an animated thrift shop, a mathemat
 - **Photo try-on:** /studio (also /real-tryon)
 - **MATH 461 Campus:** /campus
 - **Advanced Math Campus:** /math-campus
-- **Business Intelligence (demo):** /admin
+- **12-month sales presentation:** /admin
+- **Private Firebase admin:** /admin?mode=live
 - **Customer account:** /account
 - **Checkout:** /checkout
 
-## Business analytics — implemented in code
+## Sales presentation and financial assumptions
 
-- Reproducible, explicitly labeled synthetic sample orders for judges (not genuine purchases).
-- Delivery-based recognized revenue and approximate profit from item acquisition costs, delivery and other order expenses.
-- Sales trends, category performance, stock, average order value and cancellation metrics.
-- Customer segmentation using iterative K-Means on normalized purchase frequency and spend.
-- Simple trend forecasting with a time-ordered holdout, MAE and RMSE.
-- Editable price, acquisition cost, units and expense simulator, with break-even calculation.
-- CSV export of monthly and category aggregates.
-- Secure `/api/analytics`: Firebase ID token verification plus an `admin: true` custom claim. Only pseudonymized customer identifiers and non-identifying order metrics are returned.
+The public `/admin` presentation uses **simulated January–December 2025 sales** generated from the current catalog. The demo includes delivery, cancellation and return outcomes, and PKR 6,500 of assumed overhead per month. It is generated separately from inventory and order records in Firestore. The presentation needs no sign-in and can export monthly and per-product aggregates as CSV.
 
-### Financial assumptions
+The private dashboard uses the most recent 12 completed calendar months in UTC. Delivered orders are reported by delivery date. Returned or cancelled orders use their closure date when available. Other orders use their creation date. A returned order is excluded from recognized sales in this operational report. For accounting with historical refund entries, retain the original sale and record a separate dated refund in the ledger.
 
-Only *Delivered* cash-on-delivery orders count as earned revenue. Placed, Confirmed, Dispatched and Cancelled orders do not count toward recognized revenue. Returned orders are excluded. Profit = delivered revenue − item acquisition cost − delivery costs − other recorded order expenses. Unrecorded operating expenses, tax, payment charges, refunds and losses mean that the dashboard is an **estimate**, not certified accounting. Inventory cost is stock quantity × recorded acquisition cost.
+- **Net sales** is delivered order revenue after recorded discounts. **COGS** is the acquisition cost recorded on delivered line items.
+- **Gross profit** is net sales minus COGS. **Recorded profit or loss** further subtracts shipping, other recorded order expenses and any modeled overhead. Live estimates omit overhead, taxes and other expenses whenever they have not been recorded.
+- The dashboard includes gross and recorded-profit margins, AOV, repeat purchase, returns, cancellations, stock value, product-level gross profitability and actionable sales experiments. Product gross profit does not allocate order expenses.
+- Compare the recommendation against a baseline with a small test. Forecasting uses a linear trend with a time-ordered holdout, reporting MAE and RMSE. The what-if calculator uses unit contribution to compute break-even.
 
-Historical item acquisition costs are copied into each order's line items so later product-cost edits do not rewrite historic gross profit. A returned/cancelled unique-stock order restores available inventory using a server transaction.
+Historical item acquisition costs are copied to each order. Cancelling or returning unique-stock orders restores available inventory through a transaction.
 
 ## Enable real orders and private administration
 
-**These capabilities cannot be used as a real store until configured.** The dedicated ReStyle AI Firebase project must be provisioned by its owner. Neither your existing Firebase site nor its data should be reused.
+The storefront can be demonstrated on the free Vercel deployment without Firebase. Live checkout and private dashboards require a Firebase project controlled by the store owner.
 
-1. Create a **separate Firebase project**, enable Email/Password sign-in and create Firestore in the proper region.
-2. In Vercel Project Settings → Environment Variables, configure `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`, plus server-only `FIREBASE_SERVICE_ACCOUNT_JSON` (or `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`). Never commit private credentials. Use restricted roles and rotate credentials if leaked.
-3. Publish `firestore.rules` to Firestore. It allows public product reads and only the owner to read their own order; client writes are denied. API functions use the Admin SDK after token verification.
-4. Register the intended administrator with Firebase Auth. A trusted project owner must assign `admin:true` as a Firebase custom claim (never from an ordinary user-facing UI). Sign out and sign back in to refresh the ID token.
-5. Sign in as admin, open /admin, and upload **real stock** with a public HTTPS photo, selling price, acquisition cost and available quantity. The sample images are not stock and cannot be ordered in configured mode.
-6. Use a test customer account to place a cash-on-delivery order, confirm its server-verified price and stock reservation; test duplicate orders, cancellation stock restoration and delivery status. Record real order expenses and check analytics before public launch.
-7. Verify product photo ownership, shipping arrangements, returns policy and marketplace legal obligations. **Vercel Hobby may not be used for commercial production**; choose hosting permitted for commercial use if selling items.
+1. In a dedicated Firebase project, enable Email/Password sign-in and provision Cloud Firestore on the Spark plan. Add the deployed domain to Firebase Authentication → Authorized domains.
+2. Add the four `VITE_FIREBASE_*` public web configuration variables from `.env.example` to the existing Vercel project. Add `FIREBASE_SERVICE_ACCOUNT_JSON` or the three individual server-only variables from that file as sensitive Vercel secrets. Redeploy after changing the build-time variables.
+3. Publish the repository's `firestore.rules` to that project with `firebase deploy --only firestore:rules --project <project-id>`. The public catalog API returns product listings without acquisition costs. Firestore clients can read their own orders. Direct inventory access, writes and analytics are admin-restricted.
+4. Create the admin user in the dedicated project. From a trusted terminal with Google Application Default Credentials and permissions to manage Firebase Auth, run `node scripts/grant-admin.mjs <project-id> <email>`. Then sign out and back in. The script preserves any existing custom claims.
+5. Sign in at `/admin?mode=live` and add confirmed, owned inventory. Showcase products, images and sales remain demonstration material until the owner verifies stock and reuse rights. Preserve existing live orders while importing any historical records.
+6. Verify ordering and server-side inventory reservation with a known test account and a test product. Check that cancellation or return restores stock and that delivered revenue and expenses appear in the private report.
 
 The customer may order only while signed in and only for products existing in the shared backend. Checkout computes total from Firestore, never trusting browser-supplied prices, and uses a transaction to reserve stock. Orders remain in status Placed pending admin handling.
 
@@ -98,6 +94,12 @@ npm run build
 ```
 
 Automated tests in `tests/` cover core campus algorithms, business analytics calculations and the try-on input and output contract. End-to-end live order tests require a configured private backend.
+
+## Free tools for product visuals
+
+Use [Gemini image editing](https://support.google.com/gemini/answer/14286560) to clean the background or lighting of a product photo you own. The free Gemini app is subject to usage limits. Try: “Replace the background with pure white and apply even studio lighting. Preserve the exact fabric, color, silhouette, stitching, labels and condition.” Compare the output with the original before publishing. This produces a still image, and generative edits can change product details.
+
+For a rotatable 3D asset, use [Blender](https://www.blender.org/) for modeling, animation and GLB export. [TripoSR](https://github.com/VAST-AI-Research/TripoSR) is an MIT-licensed option for estimating a mesh from one photo with compatible hardware. Inspect the unseen sides and actual material details before showing it to customers. Multiple well-lit views of the real garment provide better evidence than a single render. The website currently uses original catalog images with CSS perspective and motion and respects the reduced-motion setting.
 
 ## Academic integrity
 

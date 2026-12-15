@@ -163,7 +163,7 @@ export default function RealTryOn({ items = [], cart = [] }) {
             onError={() => { selectReference(reference); setError('The uploaded person photo could not be opened.'); }} />}
         </div>
         <PhotoUpload onChange={file => selectUpload(file, setPersonFile)}>Upload a person photo</PhotoUpload>
-        <p className="sub">Use a clear, front-facing photo you have permission to share. {localRunner ? 'Both images are processed on this computer.' : 'Generating sends both images to Hugging Face.'}</p>
+        <p className="sub">For a sharper result, upload a high-resolution, front-facing photo you have permission to share. {localRunner ? 'Both images are processed on this computer.' : 'Generating sends both images to Hugging Face.'}</p>
       </fieldset>
 
       <fieldset className="realtry-garment" disabled={busy} aria-labelledby="try-garment-title">
@@ -174,7 +174,7 @@ export default function RealTryOn({ items = [], cart = [] }) {
             const selected = !garmentFile && active?.id === product.id;
             return <button key={product.id} type="button" className={selected ? 'active' : ''}
               aria-pressed={selected} onClick={() => { clearOutput(); setChosen(product.id); setGarmentFile(null); setPhotoTypeOverride(null); }}>
-              <img src={product.image} alt="" onError={() => setBroken(previous => new Set([...previous, product.image]))} />
+              <img src={product.displayImage || product.image} alt="" onError={() => setBroken(previous => new Set([...previous, product.image]))} />
               <span><b>{product.name}</b><small>{product.category} · {money(product.price)}</small></span>
             </button>;
           })}

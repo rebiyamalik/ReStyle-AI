@@ -35,3 +35,36 @@ test('forecast only runs with adequate monthly history and uses held out evaluat
  const x=forecast(months,3);
  assert.equal(x.ready,true);assert.equal(x.future.length,3);assert.ok(x.mae>=0&&x.rmse>=0);assert.ok(x.testMonths>=1);
 });
+test('the simulated report covers twelve months and uses the actual catalog only', async () => {
+ const {demoMonths,demoOverhead,demoInventory,salesRecommendations} = await import('../src/commerce/analytics.js');
+ const {products} = await import('../src/catalog.js');
+ const orders = generateDemoOrders();
+ const productIds = new Set(products.map(product => product.id));
+ assert.ok(orders.every(order => order.items.every(item => productIds.has(item.id))));
+ const annual = summarize(orders, demoInventory, {months:demoMonths,overhead:demoOverhead});
+ assert.deepEqual(annual.monthly.map(row => row.month), demoMonths);
+ assert.equal(annual.monthly.length,12);
+ assert.ok(annual.monthly.some(row => row.profit < 0));
+ assert.ok(annual.monthly.some(row => row.profit > 0));
+ assert.equal(annual.kpi.profit, annual.kpi.grossProfit-annual.kpi.shipping-annual.kpi.expenses-annual.kpi.overhead);
+ assert.equal(annual.kpi.revenue,annual.monthly.reduce((sum,row) => sum + row.revenue,0));
+ assert.ok(salesRecommendations(annual).some(rec => rec.title.includes('weaker months')));
+});
+
+test('twelve completed months cross years and include empty months and return losses', async () => {
+ const {completedMonths} = await import('../src/commerce/analytics.js');
+ const months = completedMonths(new Date('2026-02-05T00:00:00Z'));
+ assert.equal(months[0],'2025-02');
+ assert.equal(months.at(-1),'2026-01');
+ const orders = [
+   {status:'Returned',createdAt:'2025-01-01',closedAt:'2025-02-02',total:900,shippingCost:100,orderExpense:25},
+   {status:'Delivered',createdAt:'2025-01-01',deliveredAt:'2025-02-03',total:500},
+   {status:'Placed',createdAt:'2026-02-01',total:200}
+ ];
+ const report = summarize(orders,[],{months});
+ assert.equal(report.kpi.totalOrders,2);
+ assert.equal(report.kpi.revenue,500);
+ assert.equal(report.kpi.profit,375);
+ assert.equal(report.kpi.returnRate,50);
+ assert.equal(report.monthly[1].revenue,0);
+});

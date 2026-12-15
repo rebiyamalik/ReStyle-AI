@@ -1,53 +1,221 @@
-import React,{useEffect,useMemo,useState}from 'react';
-import{ResponsiveContainer,LineChart,Line,CartesianGrid,XAxis,YAxis,Tooltip,BarChart,Bar,Legend,PieChart,Pie,Cell}from 'recharts';
-import{ShoppingBag,TrendingUp,Wallet,Package,Users,ChartNoAxesCombined,Download,Calculator,ShieldCheck,AlertTriangle,RefreshCcw,LockKeyhole}from 'lucide-react';
-import{configured,api}from '../firebase';
-import{money}from '../catalog';
-import{generateDemoOrders,summarize,forecast,kmeansCustomers,whatIf}from './analytics';
-const tones=['#77334d','#b88a6d','#608c88','#8c81b1','#d4aa61','#58769d','#ad687a','#81916a'];
-const getNumber=(v,alt)=>Number.isFinite(Number(v))?Number(v):alt;
-function Card({title,value,icon:Icon,hint}){return <div className="biz-kpi"><div><span>{title}</span><Icon size={19}/></div><strong>{value}</strong><small>{hint}</small></div>}
-function Panel({title,subtitle,children}){return <div className="biz-panel"><h3>{title}</h3>{subtitle&&<p className="sub">{subtitle}</p>}{children}</div>}
-function Range({label,value,set,min,max,step=1,currency=false}){return <label className="biz-range"><span>{label}<b>{currency?money(value):value}</b></span><input type="range" value={value} onChange={e=>set(+e.target.value)} min={min} max={max} step={step}/></label>}
-function exportCSV(name,rows){const csv=rows.map(row=>row.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(',')).join('\n'),blob=new Blob([csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
-const tooltipProps={formatter:(v)=>money(v)};
-export default function BusinessDashboard({user,onMessage=()=>{}}){
- const[mode,M]=useState('demo'),[orders,O]=useState([]),[products,P]=useState([]),[busy,B]=useState(false),[error,E]=useState(''),[authorized,A]=useState(false);
- const[price,SP]=useState(1800),[cost,SC]=useState(950),[units,SU]=useState(20),[shipping,SS]=useState(2500),[fees,SF]=useState(0),[clusters,K]=useState(3),[horizon,H]=useState(3);
- const demo=useMemo(()=>generateDemoOrders(47,185),[]);
- const selected=mode==='demo'?demo:orders;
- const summary=useMemo(()=>summarize(selected,mode==='demo'?[]:products),[selected,mode,products]);
- const prediction=useMemo(()=>forecast(summary.monthly,horizon),[summary.monthly,horizon]);
- const segments=useMemo(()=>kmeansCustomers(summary.customers,Math.min(clusters,summary.customers.length)),[summary.customers,clusters]);
- const scenario=useMemo(()=>whatIf({price,cost,units,shipping,fees}),[price,cost,units,shipping,fees]);
- const groupCounts=Array.from({length:clusters},(_,i)=>({cluster:'Group '+(i+1),customers:segments.clusters.filter(c=>c.cluster===i).length,avgSpend:segments.clusters.filter(c=>c.cluster===i).length?Math.round(segments.clusters.filter(c=>c.cluster===i).reduce((s,c)=>s+c.spend,0)/segments.clusters.filter(c=>c.cluster===i).length):0}));
- async function load(){if(!configured||!user){E('Connect Firebase and sign in before viewing live private analytics.');return}B(true);E('');try{const d=await api('analytics',{user});O(d.orders||[]);P(d.products||[]);A(true);M('live')}catch(e){A(false);E(e.message)}finally{B(false)}}
- useEffect(()=>{if(!user){A(false);M('demo')}},[user]);
- const chartData=summary.monthly.map(x=>({...x,revenue:+x.revenue}));
- return <section className="section biz-dashboard">
- <div className="biz-intro"><div><p className="eyebrow">RESTYLE INTELLIGENCE / BUSINESS MATHEMATICS</p><h2>Commerce meets <em>mathematics.</em></h2><p className="sub">Orders, costs, delivered revenue, estimated profit, customer segmentation and time-ordered forecasts—with a reproducible demonstration dataset.</p></div><div className="biz-mode-controls"><span className="biz-demo-marker">{mode==='demo'?'SYNTHETIC DATA · FOR JUDGING':'PRIVATE AUTHENTICATED DATA'}</span><button className={mode==='demo'?'active':''} onClick={()=>M('demo')}>Demo dataset</button><button disabled={busy||!configured||!user} className={mode==='live'?'active':''} onClick={load}><LockKeyhole size={15}/> {busy?'Loading…':'Live admin data'}</button></div></div>
- {mode==='demo'&&<div className="biz-warning"><AlertTriangle size={18}/><span>All displayed sample customers, orders and sales are deliberately synthetic. They do not represent purchases from the live store.</span></div>}
- {!configured&&<div className="biz-warning"><ShieldCheck size={17}/><span>Real orders are disabled until Firebase is configured. This mathematical dashboard remains available as a working academic demonstration.</span></div>}
- {error&&<div className="biz-error" role="alert">{error}</div>}
- <div className="biz-kpis">
- <Card title="Delivered revenue" value={money(summary.kpi.revenue)} icon={Wallet} hint="Recognised only after delivery"/>
- <Card title="Estimated profit" value={money(summary.kpi.profit)} icon={TrendingUp} hint="After recorded costs and expenses"/>
- <Card title="Orders recorded" value={summary.kpi.totalOrders} icon={ShoppingBag} hint={summary.kpi.deliveredOrders+' delivered · '+summary.kpi.pendingOrders+' pending'}/>
- <Card title="Average order value" value={money(summary.kpi.averageOrderValue)} icon={Calculator} hint="Delivered order revenue / count"/>
- <Card title="Customers" value={summary.kpi.uniqueCustomers} icon={Users} hint="Pseudonymous distinct customers"/>
- <Card title="Gross margin" value={summary.kpi.margin+'%'} icon={ChartNoAxesCombined} hint="Profit / recognised revenue"/>
- <Card title="Estimated inventory cost" value={money(summary.kpi.inventoryCost)} icon={Package} hint="Based on live product cost fields"/>
- <Card title="Cancelled or returned" value={summary.kpi.cancelledOrders} icon={RefreshCcw} hint="Excluded from recognised revenue"/>
- </div>
- <div className="biz-panels">
- <Panel title="Sales over time" subtitle="Monthly delivered revenue, not unfulfilled cart totals."><div className="biz-chart"><ResponsiveContainer width="100%" height="100%"><LineChart data={chartData}><CartesianGrid stroke="#e9dfd8" strokeDasharray="4 4"/><XAxis dataKey="month" fontSize={10}/><YAxis tickFormatter={v=>String(Math.round(v/1000))+'k'} fontSize={10}/><Tooltip {...tooltipProps}/><Line type="monotone" dataKey="revenue" stroke="#79334c" strokeWidth={3} dot={{r:3}}/></LineChart></ResponsiveContainer></div></Panel>
- <Panel title="Cost and profit composition" subtitle="Exact mathematical accounting from stored line-item costs."><div className="biz-costs">{[['Delivered revenue',summary.kpi.revenue],['Cost of goods sold',summary.kpi.cogs],['Delivery expenses',summary.kpi.shipping],['Other order expenses',summary.kpi.expenses],['Estimated profit',summary.kpi.profit]].map(([name,val],i)=><div key={name}><span>{name}</span><strong>{money(val)}</strong></div>)}</div><div className="biz-equation">Profit = Delivered revenue − Acquisition costs − Shipping − Other expenses</div></Panel>
- <Panel title="Product category performance" subtitle="Categories computed from fulfilled order line items."><div className="biz-chart"><ResponsiveContainer width="100%" height="100%"><BarChart data={summary.categories}><CartesianGrid strokeDasharray="3 3" stroke="#eee"/><XAxis dataKey="category" fontSize={9}/><YAxis fontSize={10}/><Tooltip {...tooltipProps}/><Bar dataKey="revenue" fill="#77334d" radius={[5,5,0,0]}/></BarChart></ResponsiveContainer></div></Panel>
- <Panel title="Forecasting laboratory" subtitle="Linear trend baseline with chronological 80/20 holdout, not a guaranteed future sale."><Range label="Months to forecast" value={horizon} set={H} min={1} max={6}/>{prediction.ready?<><div className="biz-forecast">{prediction.future.map(x=><div key={x.month}><span>{x.month}</span><strong>{money(x.forecast)}</strong></div>)}</div><div className="biz-model-metrics"><span>Held-out MAE: <b>{money(prediction.mae)}</b></span><span>RMSE: <b>{money(prediction.rmse)}</b></span><span>Test months: <b>{prediction.testMonths}</b></span></div><p className="sub">{prediction.caution}</p></>:<div className="biz-warning">{prediction.reason}</div>}</Panel>
- <Panel title="Customer segmentation · K-Means" subtitle="Customers clustered by normalized spend and order frequency."><Range label="Clusters (K)" value={clusters} set={K} min={2} max={5}/><div className="biz-chart"><ResponsiveContainer width="100%" height="100%"><BarChart data={groupCounts}><XAxis dataKey="cluster" fontSize={10}/><YAxis fontSize={10}/><Tooltip/><Bar dataKey="customers" fill="#608c88" radius={[5,5,0,0]}/></BarChart></ResponsiveContainer></div><p className="sub">Cluster inertia: {segments.inertia.toFixed(3)}. Segments are descriptive; they do not assign customers sensitive identities.</p></Panel>
- <Panel title="Inventory intelligence" subtitle="Unique thrift items need accurate, shared stock records."><div className="biz-inventory">{summary.inventory.length?summary.inventory.slice(0,12).map(p=><div key={p.id}><span>{p.name}</span><small>Qty: {p.stock}</small><b>{money(p.cost*p.stock)}</b></div>):<p className="sub">{mode==='demo'?'Synthetic order demo has no live inventory; category analytics are available.':'No products available.'}</p>}</div></Panel>
- </div>
- <div className="biz-sim-panel"><div><p className="eyebrow">MATHEMATICAL WHAT-IF WORKBENCH</p><h3>Experiment with selling price and cost.</h3><p className="sub">Judges can change inputs to recompute revenue, profit, margin and break-even immediately.</p><Range label="Selling price" value={price} set={SP} min={100} max={5000} step={50} currency/><Range label="Acquisition cost" value={cost} set={SC} min={0} max={4000} step={50} currency/><Range label="Units sold" value={units} set={SU} min={1} max={100}/><Range label="Shipping & fixed expenses" value={shipping} set={SS} min={0} max={10000} step={100} currency/><Range label="Additional fees" value={fees} set={SF} min={0} max={10000} step={100} currency/></div><div className="biz-sim-results">{[['Simulated revenue',money(scenario.revenue)],['Total costs',money(scenario.expense)],['Estimated profit',money(scenario.profit)],['Profit margin',scenario.margin+'%'],['Break-even units',scenario.breakEven??'Not achievable']].map(([label,value])=><div key={label}><small>{label}</small><strong>{value}</strong></div>)}<p>Profit = (Selling price − Purchase cost) × Units − Shipping − Fees</p></div></div>
- <Panel title="Research export and scientific boundaries" subtitle="Use the generated monthly aggregate data in the academic model-comparison lab."><div className="biz-export"><button onClick={()=>exportCSV('restyle-sales-by-month.csv',[['month','delivered_revenue'],...summary.monthly.map(p=>[p.month,p.revenue])])}><Download size={15}/> Export monthly revenue</button><button onClick={()=>exportCSV('restyle-product-categories.csv',[['category','revenue','units','cost'],...summary.categories.map(p=>[p.category,p.revenue,p.units,p.cost])])}><Download size={15}/> Export category totals</button></div><p className="sub">Revenue is recognised when an order becomes delivered. Pending and cancelled orders contribute no revenue. Profit is approximate until all purchases, overhead and refunds are recorded. Demo data is synthetic, and the forecast has limited predictive value when history is short. Real data access is authenticated and admin-restricted.</p></Panel>
- </section>
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Area, Bar, BarChart, CartesianGrid, ComposedChart, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis
+} from 'recharts';
+import { useReducedMotion } from 'framer-motion';
+import { ArrowUpRight, Download, LockKeyhole, TrendingUp } from 'lucide-react';
+import { configured, api } from '../firebase';
+import {
+  completedMonths, demoInventory, demoMonths, demoOverhead, forecast, generateDemoOrders,
+  kmeansCustomers, salesRecommendations, summarize, whatIf
+} from './analytics';
+
+const demoOrders = generateDemoOrders();
+const currency = new Intl.NumberFormat('en-PK', { style: 'currency', currency: 'PKR', maximumFractionDigits: 0 });
+const dateLabel = new Intl.DateTimeFormat('en', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+const pkr = value => currency.format(value);
+const percent = value => value === null ? '—' : value + '%';
+const shortMonth = period => dateLabel.format(new Date(period + '-01T00:00:00Z'));
+const axisValue = value => Math.abs(value) >= 1000 ? Math.round(value / 1000) + 'k' : value;
+const palette = { sales: '#762d53', profit: '#16846d', loss: '#a83e53' };
+
+function Card({ label, value, detail, negative }) {
+  return <div className="sales-kpi"><span>{label}</span><strong className={negative ? 'sales-loss' : ''}>{value}</strong><small>{detail}</small></div>;
+}
+
+function Panel({ title, subtitle, children, className = '' }) {
+  return <section className={'sales-panel ' + className}><h3>{title}</h3>{subtitle && <p className="sub">{subtitle}</p>}{children}</section>;
+}
+
+function Range({ label, value, set, min, max, step = 1, money = false }) {
+  return <label className="biz-range"><span>{label}<b>{money ? pkr(value) : value}</b></span>
+    <input type="range" value={value} onChange={event => set(+event.target.value)} min={min} max={max} step={step} />
+  </label>;
+}
+
+function exportCSV(name, rows) {
+  const csv = rows.map(row => row.map(value => {
+    const raw = String(value ?? '');
+    const safe = typeof value === 'string' && /^[\s]*[=+@-]/.test(raw) ? "'" + raw : raw;
+    return '"' + safe.replaceAll('"', '""') + '"';
+  }).join(',')).join('\n');
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function Products({ products }) {
+  if (!products.length) return <p className="sub">No delivered products in this period.</p>;
+  return <div className="sales-table-wrap" tabIndex={0} role="region" aria-label="Product performance table">
+    <table className="sales-table">
+      <thead><tr>{['Product', 'Category', 'Units', 'Sales', 'Acquisition cost', 'Gross profit', 'Gross margin'].map(cell => <th key={cell} scope="col">{cell}</th>)}</tr></thead>
+      <tbody>{products.map(row => <tr key={row.id}>
+        <th scope="row">{row.name}</th><td>{row.category}</td><td>{row.units}</td><td>{pkr(row.revenue)}</td>
+        <td>{pkr(row.cost)}</td><td>{pkr(row.grossProfit)}</td><td>{percent(row.grossMargin)}</td>
+      </tr>)}</tbody>
+    </table>
+  </div>;
+}
+
+export default function BusinessDashboard({ user, presentation = false }) {
+  const animate = !useReducedMotion();
+  const [mode, setMode] = useState('demo');
+  const [live, setLive] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [price, setPrice] = useState(1800);
+  const [cost, setCost] = useState(950);
+  const [units, setUnits] = useState(20);
+  const [shipping, setShipping] = useState(2500);
+  const [fees, setFees] = useState(0);
+  const [clusters, setClusters] = useState(3);
+  const [horizon, setHorizon] = useState(3);
+  const isLive = Boolean(mode === 'live' && live && user && !presentation);
+  const months = isLive ? live.months || completedMonths(new Date(live.asOf)) : demoMonths;
+  const summary = useMemo(() => isLive
+    ? summarize(live.orders, live.products, { months })
+    : summarize(demoOrders, demoInventory, { months, overhead: demoOverhead }), [isLive, live, months]);
+  const kpi = summary.kpi;
+  const prediction = useMemo(() => forecast(kpi.revenue ? summary.monthly : [], horizon), [summary.monthly, kpi.revenue, horizon]);
+  const segments = useMemo(() => kmeansCustomers(summary.customers, Math.min(clusters, summary.customers.length)), [summary.customers, clusters]);
+  const recommendations = useMemo(() => salesRecommendations(summary), [summary]);
+  const scenario = whatIf({ price, cost, units, shipping, fees });
+  const groupCounts = Array.from({ length: clusters }, (_, index) => ({
+    group: 'Group ' + (index + 1), buyers: segments.clusters.filter(buyer => buyer.cluster === index).length
+  }));
+  const chartRows = summary.monthly.map(row => ({
+    ...row, label: shortMonth(row.month).split(' ')[0], positive: Math.max(0, row.profit), negative: Math.min(0, row.profit)
+  }));
+
+  useEffect(() => {
+    setLive(null);
+    setMode('demo');
+  }, [user]);
+
+  async function loadLive() {
+    if (!configured || !user) return;
+    setBusy(true);
+    setError('');
+    try {
+      const data = await api('analytics', { user });
+      setLive(data);
+      setMode('live');
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <section className="section sales-dashboard">
+    <div className="sales-heading">
+      <div><p className="eyebrow">ReStyle AI · Business Intelligence</p><h2>One year in <em>sales.</em></h2>
+        <p className="sub">{shortMonth(months[0])} – {shortMonth(months.at(-1))} · PKR</p></div>
+      {presentation ? <a className="plain" href="/admin?mode=live"><LockKeyhole size={16}/> Private admin</a> :
+        <div className="sales-controls"><button onClick={() => setMode('demo')} aria-pressed={!isLive}>Presentation data</button>
+          <button disabled={busy || !configured || !user} onClick={loadLive} aria-pressed={isLive}>{busy ? 'Loading…' : 'Load live data'}</button></div>}
+    </div>
+    <div className="sales-notice">
+      <strong>{isLive ? 'Live Firebase records' : 'Simulated sales for presentation'}</strong>
+      <span>{isLive ? 'The most recent 12 completed months. Inventory shows the current snapshot.' : 'Twelve months of sample transactions based on the current shop catalog.'}</span>
+    </div>
+    {isLive && live.truncated && <p className="biz-warning">The live query reached its record limit. Totals may be incomplete.</p>}
+    {error && <p role="alert" className="biz-error">{error}</p>}
+    <div className="sales-kpis">
+      <Card label="Net sales" value={pkr(kpi.revenue)} detail="Delivered orders after discounts" />
+      <Card label="Gross profit" value={pkr(kpi.grossProfit)} detail={percent(kpi.grossMargin) + ' gross margin'} negative={kpi.grossProfit < 0} />
+      <Card label={kpi.profit < 0 ? 'Recorded loss' : 'Recorded profit'} value={pkr(kpi.profit)} detail={percent(kpi.margin) + ' after recorded expenses'} negative={kpi.profit < 0} />
+      <Card label="Total recorded cost" value={pkr(kpi.cost)} detail="Inventory sold, shipping and expenses" />
+      <Card label="Delivered orders" value={kpi.deliveredOrders + ' / ' + kpi.totalOrders} detail={kpi.units + ' units sold · ' + kpi.pendingOrders + ' pending'} />
+      <Card label="Average order value" value={pkr(kpi.averageOrderValue)} detail="Net sales per delivered order" />
+      <Card label="Repeat purchase rate" value={percent(kpi.repeatRate)} detail={kpi.uniqueCustomers + ' identifiable buyers'} />
+      <Card label="Cancelled / returned" value={kpi.cancelledOrders + ' / ' + kpi.returnedOrders} detail={percent(kpi.cancellationRate) + ' cancelled · ' + percent(kpi.returnRate) + ' returned'} />
+    </div>
+    <div className="sales-grid">
+      <Panel title="Monthly sales and profit" subtitle="Delivered sales and recorded profit or loss for every month in the report." className="sales-main-chart">
+        <div className="sales-chart" role="img" aria-label="Monthly net sales with profit and loss columns">
+          <ResponsiveContainer width="100%" height="100%"><ComposedChart data={chartRows} margin={{ left: -12, right: 8 }}>
+            <CartesianGrid vertical={false} stroke="#eee7ec" />
+            <XAxis dataKey="label" tick={{ fontSize: 11 }} tickMargin={8} />
+            <YAxis tickFormatter={axisValue} tick={{ fontSize: 11 }} />
+            <Tooltip formatter={pkr} /><Legend />
+            <Area isAnimationActive={animate} name="Net sales" type="monotone" dataKey="revenue" fill="#efdce8" fillOpacity={.65} stroke={palette.sales} strokeWidth={3} />
+            <Bar isAnimationActive={animate} name="Profit" dataKey="positive" fill={palette.profit} radius={[4, 4, 0, 0]} />
+            <Bar isAnimationActive={animate} name="Loss" dataKey="negative" fill={palette.loss} radius={[0, 0, 4, 4]} />
+          </ComposedChart></ResponsiveContainer>
+        </div>
+      </Panel>
+      <Panel title="From sales to profit">
+        <dl className="sales-breakdown">
+          {[
+            ['Delivered sales', kpi.revenue], ['Cost of goods sold', kpi.cogs], ['Gross profit', kpi.grossProfit],
+            ['Delivery expenses', kpi.shipping], ['Other order expenses', kpi.expenses], ['Recorded overhead', kpi.overhead],
+            ['Recorded profit / loss', kpi.profit]
+          ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{pkr(value)}</dd></div>)}
+        </dl>
+        <p className="sub">Revenue is recorded on delivery. Returned and cancelled orders contribute any recorded costs. Profit excludes unrecorded tax and expenses.</p>
+      </Panel>
+    </div>
+    <Panel title="Sales optimization" subtitle={isLive ? 'Experiments based on the reported transactions.' : 'Experiments based on the simulated transactions.'}>
+      {recommendations.length ? <div className="sales-recommendations">{recommendations.map(item => <article key={item.title}>
+        <TrendingUp size={19} aria-hidden="true"/><h4>{item.title}</h4><p>{item.finding}</p><p>{item.action}</p>
+      </article>)}</div> : <p className="sub">Recommendations appear once there are orders in the reporting period.</p>}
+    </Panel>
+    <Panel title="Performance by product" subtitle="Product gross profit subtracts acquisition cost. Order expenses and overhead are shown in the annual totals.">
+      <Products products={summary.products}/>
+      <p className="sub">{pkr(kpi.inventoryCost)} inventory cost · {kpi.lowStock} products at one unit or fewer · {pkr(kpi.discounts)} of recorded discounts on delivered orders.</p>
+    </Panel>
+    <details className="sales-panel sales-details">
+      <summary>Model evaluation and break-even calculator</summary>
+      <div className="sales-grid">
+        <Panel title="Gross profit by category" subtitle="Compare categories before order expenses and overhead.">
+          <div className="sales-chart"><ResponsiveContainer width="100%" height="100%"><BarChart data={summary.categories} layout="vertical" margin={{right:12}}>
+            <CartesianGrid horizontal={false} stroke="#eee7ec"/>
+            <XAxis type="number" tickFormatter={axisValue} tick={{fontSize:11}}/>
+            <YAxis type="category" dataKey="category" tick={{fontSize:11}} width={82}/>
+            <Tooltip formatter={pkr}/>
+            <Bar name="Gross profit" dataKey="grossProfit" fill={palette.sales} isAnimationActive={animate}/>
+          </BarChart></ResponsiveContainer></div>
+        </Panel>
+        <Panel title="Sales forecast" subtitle="Linear trend, evaluated on later months held out from training.">
+          <Range label="Months to forecast" value={horizon} set={setHorizon} min={1} max={6}/>
+          {prediction.ready ? <><div className="biz-forecast">{prediction.future.map(row => <div key={row.month}><span>{row.month}</span><strong>{pkr(row.forecast)}</strong></div>)}</div>
+            <p className="sub">MAE {pkr(prediction.mae)} · RMSE {pkr(prediction.rmse)} · {prediction.testMonths} holdout months. {prediction.caution}</p></> : <p className="sub">{prediction.reason}</p>}
+        </Panel>
+        <Panel title="Buyer groups" subtitle="K-means groups buyers by spending and order frequency.">
+          <Range label="Clusters" value={clusters} set={setClusters} min={2} max={5}/>
+          <div className="sales-chart short"><ResponsiveContainer width="100%" height="100%"><BarChart data={groupCounts}>
+            <XAxis dataKey="group"/><YAxis allowDecimals={false}/><Tooltip/><Bar isAnimationActive={animate} dataKey="buyers" fill={palette.profit}/>
+          </BarChart></ResponsiveContainer></div>
+          <p className="sub">Inertia {segments.inertia.toFixed(3)}.</p>
+        </Panel>
+        <Panel title="Price and cost simulator" subtitle="Adjust inputs to test profitability and break-even units.">
+          <Range label="Selling price per unit" value={price} set={setPrice} min={100} max={5000} step={50} money/>
+          <Range label="Acquisition cost per unit" value={cost} set={setCost} min={0} max={4000} step={50} money/>
+          <Range label="Units sold" value={units} set={setUnits} min={1} max={100}/>
+          <Range label="Shipping and fixed expenses" value={shipping} set={setShipping} min={0} max={10000} step={100} money/>
+          <Range label="Other fees" value={fees} set={setFees} min={0} max={10000} step={100} money/>
+        </Panel>
+        <Panel title="Scenario results">
+          <dl className="sales-breakdown">{[
+            ['Sales', pkr(scenario.revenue)], ['Costs', pkr(scenario.expense)], ['Profit / loss', pkr(scenario.profit)],
+            ['Profit margin', percent(scenario.margin)], ['Break-even units', scenario.breakEven ?? 'Not achievable']
+          ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+        </Panel>
+      </div>
+    </details>
+    <div className="sales-export">
+      <button className="pill" onClick={() => exportCSV('restyle-' + (isLive ? 'live' : 'simulation') + '-monthly.csv', [
+        ['month', 'net_sales_pkr', 'cogs_pkr', 'gross_profit_pkr', 'shipping_pkr', 'other_order_expenses_pkr', 'overhead_pkr', 'recorded_profit_pkr', 'units', 'delivered_orders'],
+        ...summary.monthly.map(row => [row.month, row.revenue, row.cogs, row.grossProfit, row.shipping, row.expenses, row.overhead, row.profit, row.units, row.orders])
+      ])}><Download size={16}/> Export monthly CSV</button>
+      <button className="plain" onClick={() => exportCSV('restyle-' + (isLive ? 'live' : 'simulation') + '-products.csv', [
+        ['product', 'category', 'units', 'sales_pkr', 'acquisition_cost_pkr', 'gross_profit_pkr', 'gross_margin_pct'],
+        ...summary.products.map(row => [row.name, row.category, row.units, row.revenue, row.cost, row.grossProfit, row.grossMargin])
+      ])}>Export product CSV <ArrowUpRight size={16}/></button>
+    </div>
+  </section>;
 }

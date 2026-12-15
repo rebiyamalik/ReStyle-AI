@@ -1,3 +1,193 @@
-import React,{useState,useMemo,useEffect}from 'react';import{createRoot}from'react-dom/client';import{motion,AnimatePresence}from'framer-motion';import{ShoppingBag,Heart,Sparkles,ArrowUpRight,ArrowRight,Menu,X,Search,Trash2,Plus,Leaf,BarChart3,Check}from'lucide-react';import{ResponsiveContainer,BarChart,Bar,XAxis,YAxis,Tooltip,LineChart,Line,CartesianGrid,PieChart,Pie,Cell}from'recharts';import{products as seed,categories,styles,money,updateShowcaseProduct}from './catalog';import{vector,distance,cosine,knn,kmeans,regression,recommend}from './ml';import './style.css';import {useCommerce,CheckoutPanel,OrdersPanel,AdminPanel} from './Commerce';import Vision from './Vision';import Studio from './Studio';import RealTryOn from './RealTryOn';import {canTryOn} from './tryOnService';import Campus from './Campus';import MathCampus from './campus/MathCampus';import AdminWorkspace from './AdminWorkspace';
-const get=(k,f)=>{try{return JSON.parse(localStorage.getItem(k))??f}catch{return f}};const photo=(src)=>src||'https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=800&q=85';const retired=p=>p?.id==='p3'||/midnight\s+(slip\s+)?dress/i.test(p?.name||'');const mergeCatalog=(saved,showcaseCache=false)=>{const current=Array.isArray(saved)?saved.filter(p=>p&&!retired(p)).map(p=>showcaseCache?updateShowcaseProduct(p):p).filter(Boolean):[];const byId=new Map(current.map(p=>[p.id,p]));for(const p of seed)if(!retired(p)&&!byId.has(p.id))byId.set(p.id,p);return [...byId.values()]};const imageFallback=(e)=>{const el=e.currentTarget;if(el.dataset.fallback)return;el.dataset.fallback='true';el.src='https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=800&q=85'};function App(){const commerce=useCommerce();const[page,P]=useState(()=>{const route=window.location.pathname.replace(/^\/+|\/+$/g,'');return ['shop','studio','avatar','real-tryon','campus','math-campus','lab','admin','orders','cart','checkout','wishlist'].includes(route)?route:'home'}),[items,I]=useState(()=>mergeCatalog(get('rs-products',[]),true)),[cart,C]=useState(()=>get('rs-cart',[])),[liked,L]=useState(()=>get('rs-liked',[])),[cat,K]=useState('All'),[search,S]=useState(''),[gender,G]=useState('Women'),[style,T]=useState('Minimalist'),[budget,B]=useState(5000),[look,Q]=useState(0),[clusters,N]=useState(4),[selected,V]=useState(seed[0]?.id),[toast,A]=useState(''),[mobile,M]=useState(false),[form,F]=useState({name:'',category:'Blazers',price:'1000',color:'Beige',gender:'Women',style:'Formal',image:'',stock:1});useEffect(()=>localStorage.setItem('rs-products',JSON.stringify(items)),[items]);useEffect(()=>localStorage.setItem('rs-cart',JSON.stringify(cart)),[cart]);useEffect(()=>localStorage.setItem('rs-liked',JSON.stringify(liked)),[liked]);useEffect(()=>window.scrollTo(0,0),[page]);useEffect(()=>{if(!toast)return;let id=setTimeout(()=>A(''),2400);return()=>clearTimeout(id)},[toast]);const go=p=>{const path=p==='home'?'/':'/'+p;if(window.location.pathname===path){window.scrollTo({top:0,behavior:'instant'});M(false);return}window.location.assign(path)};const add=p=>{if(p.pricePending||!(Number(p.price)>0)){A('Price pending — this item is not available to order yet');return}if(p.stock===0){A('This unique item is sold out');return}if(cart.some(x=>x.id===p.id)){A('Already in your bag');return}const next=[...cart,p];localStorage.setItem('rs-cart',JSON.stringify(next));C(next);A(p.name+' added to your bag')};const love=p=>L(a=>a.includes(p.id)?a.filter(i=>i!==p.id):[...a,p.id]);const addLook=pieces=>{const map=new Map(cart.map(p=>[p.id,p]));pieces.forEach(p=>map.set(p.id,p));const merged=[...map.values()];localStorage.setItem('rs-cart',JSON.stringify(merged));C(merged);go('cart')};useEffect(()=>{if(commerce.configured&&commerce.remote!==null)I(mergeCatalog(commerce.remote))},[commerce.remote,commerce.configured]);const suggestions=useMemo(()=>recommend(items,cart,style,budget,gender),[items,cart,style,budget,gender]);const group=useMemo(()=>kmeans(items,clusters),[items,clusters]);const reg=useMemo(()=>regression(items),[items]);const chosen=items.find(p=>p.id===selected)||items[0];const neighbors=chosen?knn(items,chosen):[];const categoriesData=categories.slice(1).map(name=>({name,count:items.filter(p=>p.category===name).length}));const renderLab=()=>(<section className="section lab"><p className="eyebrow">EXPLAINABLE MACHINE LEARNING</p><h2>The intelligence <em>behind the aesthetic.</em></h2><p className="sub">Real feature-vector calculations on the current product catalog. Dataset is small and illustrative.</p><div className="metrics">{[['PRODUCTS',items.length],['FEATURE DIMENSIONS',items.length?vector(items[0]).length:0],['K-MEANS CLUSTERS',clusters],['REGRESSION R²',reg.r2.toFixed(2)]].map(([a,b])=><div><small>{a}</small><strong>{b}</strong></div>)}</div><div className="lab-grid"><article className="lab-card"><p className="eyebrow">UNSUPERVISED LEARNING / 01</p><h3>K-Means Clustering</h3><p>Iterative centroid optimization across product vectors.</p><label>Number of clusters: {clusters}</label><input type="range" min="2" max="7" value={clusters} onChange={e=>N(+e.target.value)}/><div className="chart"><ResponsiveContainer width="100%" height="100%"><BarChart data={Array.from({length:clusters},(_,i)=>({name:'C'+(i+1),count:group.labels.filter(x=>x===i).length}))}><XAxis dataKey="name"/><YAxis allowDecimals={false}/><Tooltip/><Bar dataKey="count" fill="#76344a" radius={[5,5,0,0]}/></BarChart></ResponsiveContainer></div><code>J = Σ ||xᵢ − μᵢ||²</code><p>Inertia: {group.inertia.toFixed(3)}</p></article><article className="lab-card"><p className="eyebrow">MODEL SELECTION / 02</p><h3>Elbow Analysis</h3><p>Explore how inertia decreases as K increases.</p><div className="chart tall"><ResponsiveContainer width="100%" height="100%"><LineChart data={Array.from({length:Math.min(8,items.length)},(_,i)=>({k:i+1,inertia:+kmeans(items,i+1).inertia.toFixed(3)}))}><CartesianGrid strokeDasharray="3 3" stroke="#ddd"/><XAxis dataKey="k"/><YAxis/><Tooltip/><Line type="monotone" dataKey="inertia" stroke="#76344a" strokeWidth={3}/></LineChart></ResponsiveContainer></div></article><article className="lab-card"><p className="eyebrow">NEAREST NEIGHBORS / 03</p><h3>KNN Similarity Search</h3><p>Five nearest products by Euclidean distance.</p><select value={chosen?.id} onChange={e=>V(e.target.value)}>{items.map(p=><option value={p.id}>{p.name}</option>)}</select><div className="recs">{neighbors.map(p=><div className="rec"><img src={photo(p.image)}/><div><b>{p.name}</b><small>Distance: {p.d.toFixed(3)}</small></div></div>)}</div><code>d(x,y) = √Σ(xᵢ−yᵢ)²</code></article><article className="lab-card"><p className="eyebrow">DATA ANALYSIS / 04</p><h3>Inventory Intelligence</h3><p>Live category distribution from product data.</p><div className="chart tall"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={categoriesData.filter(p=>p.count)} dataKey="count" nameKey="name" innerRadius={60} outerRadius={99}>{categoriesData.map((p,i)=><Cell key={p.name} fill={['#67283f','#c9a17e','#a77e89','#788c81','#9b6c57','#637d9a','#dbb16c','#ae8d75'][i]}/>)}</Pie><Tooltip/></PieChart></ResponsiveContainer></div><p>{categoriesData.filter(p=>p.count).map(p=>p.name+': '+p.count).join(' · ')}</p></article><article className="lab-card"><p className="eyebrow">REGRESSION / 05</p><h3>Price Regression</h3><p>Ridge-regularized linear baseline using categorical index; demonstration only, not a reliable price predictor.</p><div className="chart tall"><ResponsiveContainer width="100%" height="100%"><BarChart data={categoriesData.map((p,i)=>({name:p.name.slice(0,5),price:Math.round(reg.b+reg.m*(i+1))}))}><XAxis dataKey="name"/><YAxis/><Tooltip/><Bar dataKey="price" fill="#8f6374"/></BarChart></ResponsiveContainer></div><code>ŷ = β₀ + β₁x ; λ = 0.5</code></article><article className="lab-card"><p className="eyebrow">VECTOR SIMILARITY / 06</p><h3>Cosine Similarity</h3><p>Angle between encoded product feature vectors.</p><div className="big-number">{chosen&&neighbors[0]?Math.round(cosine(vector(chosen),vector(neighbors[0]))*100):0}<small>%</small></div><p>Closest neighbor similarity score</p><code>cos(θ) = (A·B) / (||A||||B||)</code></article></div><Vision/><div className="integrity"><strong>Model transparency:</strong> KNN, K-Means, cosine similarity, price regression and content-based filtering run here in JavaScript. Optional MobileNetV2 image classification runs in the browser. The try-on studio uses a separate hosted generative model to visualize upper-body garments.</div></section>);const gallery=p=>{const tryOn=canTryOn(p);const studioPath="/studio?product="+encodeURIComponent(p.id);return <article className="product" key={p.id}><div className="product-img">{tryOn?<a className="product-wear-trigger" href={studioPath}><img src={photo(p.image)} onError={imageFallback} alt={"Try on "+p.name}/><span className="wear-on-hover"><Sparkles size={16}/> VIRTUAL TRY-ON</span></a>:<img src={photo(p.image)} onError={imageFallback} alt={p.name}/>}<small>{p.stock===0?'Sold out':p.condition||'Pre-loved'}</small><button className="heart" onClick={()=>love(p)}><Heart size={18} fill={liked.includes(p.id)?'#8a3454':'none'}/></button><div className="product-overlay"><button disabled={p.pricePending||!(Number(p.price)>0)} onClick={()=>add(p)}>{p.pricePending?'Price pending':'Add to bag'} <Plus size={15}/></button>{tryOn&&<button onClick={()=>window.location.assign(studioPath)}>Try it on <Sparkles size={15}/></button>}</div></div><p className="category">{p.category} / {p.color}</p><div className="prod-info"><h3>{p.name}</h3><b>{money(p.price)}</b></div></article>};return <><header><button className="logo" onClick={()=>go('home')}>re<em>style</em><i>.</i><sup>AI</sup></button><nav className={mobile?'open':''}>{[['home','Home'],['shop','The shop'],['studio','Real AI Try-On'],['avatar','Avatar Editor'],['orders','Orders'],['admin','Admin']].map(([k,v])=><button className={page===k?'current':''} onClick={()=>go(k)} key={k}>{v}</button>)}</nav><div className="header-actions"><button onClick={()=>go('wishlist')}><Heart size={19}/><sup>{liked.length||''}</sup></button><button onClick={()=>go('cart')}><ShoppingBag size={19}/><sup>{cart.length||''}</sup></button><button className="mobile" onClick={()=>M(!mobile)}>{mobile?<X/>:<Menu/>}</button></div></header><main>{page==='home'&&<><section className="hero"><div className="hero-text"><p className="eyebrow">✦ A SECOND LIFE, A FIRST IMPRESSION</p><motion.h1 initial={{opacity:0,y:45}} animate={{opacity:1,y:0}} transition={{duration:.9}}>Not new.<br/><em>Newly</em> yours<span>.</span></motion.h1><p>Pre-loved pieces. Extraordinary possibilities. Discover curated fashion, and let intelligent styling make it yours.</p><div className="buttons"><button className="pill" onClick={()=>go('shop')}>Explore the collection <ArrowUpRight size={18}/></button><button className="plain" onClick={()=>go('studio')}>Meet your AI stylist <ArrowRight size={17}/></button></div><small>SUSTAINABLE BY CHOICE / STYLED BY INTELLIGENCE</small></div><div className="hero-art"><div className="ring"/><div className="ring two"/>{[items[0],items[1],items[3],items[4],items[7]].filter(Boolean).map((p,i)=><motion.div className={'floating f'+i} key={p.id} initial={{y:-650,rotate:i%2?100:-100,opacity:0,scale:.5}} animate={{y:[0,-12,0],rotate:[i%2?-12:12,0,i%2?-12:12],opacity:1,scale:1}} transition={{y:{delay:.3+i*.12,duration:5+i,repeat:Infinity,ease:'easeInOut'},rotate:{delay:.2+i*.12,duration:7,repeat:Infinity},opacity:{delay:i*.16,duration:.8},scale:{delay:i*.16,duration:.8}}}><img src={photo(p.image)} onError={imageFallback} alt={p.name}/></motion.div>)}<span className="art-label">THE CURATED DROP&nbsp; / &nbsp;001</span></div></section><div className="ribbon">✦&nbsp; REWEAR MORE &nbsp; ✦ &nbsp; WASTE LESS &nbsp; ✦ &nbsp; FIND YOUR STYLE &nbsp; ✦ &nbsp; REWEAR MORE &nbsp; ✦ &nbsp; WASTE LESS &nbsp; ✦</div><section className="editorial"><div className="editorial-img"><img src="https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1200&q=85" alt="Fashion editorial"/></div><div className="editorial-copy"><p className="eyebrow">MORE THAN A THRIFT STORE</p><h2>Good style<br/>never goes <em>out of style.</em></h2><p>Every piece deserves an encore. Our intelligent fashion engine helps you discover what works together, what fits your life, and what deserves to be loved again.</p><div className="stats"><div><b>06</b><small>STYLE MOODS</small></div><div><b>100%</b><small>SECOND CHANCES</small></div><div><b>AI</b><small>SMART PAIRINGS</small></div></div><button className="pill" onClick={()=>go('studio')}>Discover the studio <ArrowUpRight size={17}/></button></div></section><section className="section"><div className="section-title"><div><p className="eyebrow">HANDPICKED FOR YOU</p><h2>The current <em>obsession.</em></h2></div><button className="plain" onClick={()=>go('shop')}>Shop all pieces <ArrowRight size={16}/></button></div><div className="products">{items.slice(0,4).map(gallery)}</div></section><section className="cta"><p className="eyebrow">THE PERSONAL STYLE LAB</p><h2>One wardrobe.<br/><em>Endless ways to wear it.</em></h2><p>Fall in love with combinations you never considered.</p><button className="pill light" onClick={()=>go('studio')}>Start styling <Sparkles size={18}/></button></section></>}{(page==='shop'||page==='wishlist')&&<section className="section"><p className="eyebrow">THE SECOND-LIFE EDIT</p><h2>{page==='shop'?<>Pieces with <em>a past.</em><br/> Style with a future.</>:<>Your <em>favourites.</em></>}</h2>{page==='shop'&&<><div className="categories">{categories.map(c=><button className={cat===c?'active':''} onClick={()=>K(c)} key={c}>{c}</button>)}</div><div className="search"><Search size={18}/><input placeholder="Find something lovely..." value={search} onChange={e=>S(e.target.value)}/></div></>}<div className="products">{items.filter(p=>(page==='wishlist'?liked.includes(p.id):cat==='All'||p.category===cat)&&[p.name,p.category,p.style,p.color].join(' ').toLowerCase().includes(search.toLowerCase())).map(gallery)}</div></section>}{page==='avatar'&&<Studio items={items} cart={cart} add={add} go={go} onAddLook={addLook}/>} {['studio','real-tryon'].includes(page)&&<RealTryOn items={items} cart={cart} />} {page==='cart'&&<section className="section"><p className="eyebrow">YOUR CURATED SELECTION</p><h2>Your shopping <em>bag.</em></h2>{!cart.length?<div className="empty"><ShoppingBag size={45}/><h3>Your bag awaits a new story.</h3><button className="pill" onClick={()=>go('shop')}>Explore the collection</button></div>:<div className="cart-layout"><div>{cart.map(p=><div className="cart-row"><img src={photo(p.image)}/><div><small>{p.category} / {p.color}</small><h3>{p.name}</h3><b>{money(p.price)}</b></div><button onClick={()=>C(a=>a.filter(x=>x.id!==p.id))}><Trash2/></button></div>)}</div><div className="summary"><h3>Beautiful choices.</h3><p>{cart.length} items selected</p><h2>{money(cart.reduce((s,p)=>s+p.price,0))}</h2><p>Delivery charges confirmed separately.</p><button className="pill wide" onClick={()=>go('checkout')}>Proceed to checkout <ArrowRight size={17}/></button><button className="plain" onClick={()=>go('studio')}>Style my bag first <Sparkles size={17}/></button></div></div>}</section>}{page==='checkout'&&<section className="section"><p className="eyebrow">THE NEXT CHAPTER</p><h2>Secure <em>checkout.</em></h2><CheckoutPanel cart={cart} user={commerce.user} onMessage={A} onDone={()=>{localStorage.setItem('rs-cart','[]');C([]);go('orders')}}/></section>}{page==='orders'&&<section className="section"><p className="eyebrow">YOUR ORDER HISTORY</p><h2>My <em>orders.</em></h2><OrdersPanel user={commerce.user}/></section>}{['admin','campus','math-campus','lab'].includes(page)&&<AdminWorkspace user={commerce.user} items={items} onMessage={A} renderLab={renderLab}/>}</main><footer><div><h2>Wear the story.<br/><em>Write your own.</em></h2><button className="pill light" onClick={()=>go('shop')}>Explore the collection <ArrowUpRight size={18}/></button></div><aside><p>EXPLORE</p>{[['shop','Shop the collection'],['studio','Photorealistic AI Try-On'],['avatar','Avatar Editor'],['admin','Admin Atelier']].map(([k,v])=><button onClick={()=>go(k)}>{v}</button>)}</aside><div className="foot-bottom"><b>re<em>style.</em> AI</b><span>PRE-LOVED. REIMAGINED. INTELLIGENTLY STYLED.</span><small>© 2026 REStyle AI · Academic showcase</small></div></footer>{toast&&<div className="toast"><Check size={18}/>{toast}</div>}</>}
+import React, { lazy, Suspense, useEffect, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { MotionConfig, motion } from 'framer-motion';
+import { ArrowRight, ArrowUpRight, Check, Heart, ImageOff, Menu, Plus, Search, ShoppingBag, Sparkles, Trash2, X } from 'lucide-react';
+import { products as showcase, categories, money, updateShowcaseProduct } from './catalog';
+import { AuthPanel, CheckoutPanel, OrdersPanel, useCommerce } from './Commerce';
+import RealTryOn from './RealTryOn';
+import { canTryOn } from './tryOnService';
+import './style.css';
+import './presentation.css';
+
+const AdminWorkspace = lazy(() => import('./AdminWorkspace'));
+const BusinessDashboard = lazy(() => import('./commerce/BusinessDashboard'));
+const CatalogLab = lazy(() => import('./CatalogLab'));
+const guestCatalog = showcase;
+const knownPages = ['shop', 'studio', 'real-tryon', 'campus', 'math-campus', 'lab', 'admin', 'account', 'orders', 'cart', 'checkout', 'wishlist'];
+const pathname = window.location.pathname.replace(/^\/+|\/+$/g, '');
+const page = knownPages.includes(pathname) ? pathname : 'home';
+const adminPage = ['admin', 'campus', 'math-campus', 'lab'].includes(page);
+const privateAdmin = page !== 'admin' || new URLSearchParams(window.location.search).get('mode') === 'live';
+const retired = product => product?.id === 'p3' || /midnight\s+(slip\s+)?dress/i.test(product?.name || '');
+const tryOnPath = item => '/studio?product=' + encodeURIComponent(item.id);
+
+function stored(key, fallback) {
+  try { return JSON.parse(localStorage.getItem(key)) ?? fallback; }
+  catch { return fallback; }
+}
+
+function useStoredState(key, fallback) {
+  const [value, setValue] = useState(() => {
+    const saved = stored(key, fallback);
+    return Array.isArray(saved) ? saved : fallback;
+  });
+  useEffect(() => { localStorage.setItem(key, JSON.stringify(value)); }, [key, value]);
+  return [value, setValue];
+}
+
+function ProductImage({ item, priority = false }) {
+  const src = item.displayImage || item.image;
+  const [failed, setFailed] = useState(null);
+  if (!src || failed === src) return <div className="product-image-missing" role="img" aria-label={item.name + ' photo unavailable'}><ImageOff size={26}/></div>;
+  return <img src={src} alt={item.name} decoding="async" loading={priority ? 'eager' : 'lazy'}
+    onError={() => setFailed(src)} />;
+}
+
+function ProductCard({ item, liked, onFavorite, onAdd }) {
+  const compatible = canTryOn(item);
+  const sold = item.stock === 0;
+  return <motion.article className="shop-card" layout="position" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
+    <div className="shop-card-photo">
+      {compatible ? <a href={tryOnPath(item)} aria-label={'Try on ' + item.name}><ProductImage item={item}/></a> : <ProductImage item={item}/>}
+      {sold && <span className="shop-sold">Sold out</span>}
+      <button type="button" className="shop-heart" aria-label={liked ? 'Remove ' + item.name + ' from wishlist' : 'Save ' + item.name + ' to wishlist'} aria-pressed={liked} onClick={() => onFavorite(item)}>
+        <Heart size={18} fill={liked ? 'currentColor' : 'none'}/>
+      </button>
+    </div>
+    <div className="shop-card-title"><div><p>{item.category} · {item.color}</p><h3>{item.name}</h3></div><strong>{money(item.price)}</strong></div>
+    <div className="shop-card-actions">
+      <button type="button" disabled={sold || item.pricePending || !(Number(item.price) > 0)} onClick={() => onAdd(item)}>Add to bag <Plus size={15}/></button>
+      {compatible && <a href={tryOnPath(item)}>ReStyle it <Sparkles size={15}/></a>}
+    </div>
+  </motion.article>;
+}
+
+function Header({ cart, liked, storefrontName }) {
+  const [open, setOpen] = useState(false);
+  const links = [['/', 'Home', page === 'home'], ['/shop', 'Shop', page === 'shop'], ['/studio', 'ReStyle it', ['studio', 'real-tryon'].includes(page)], ['/admin', 'Admin', adminPage]];
+  return <header className="site-header">
+    <a className="site-wordmark" href="/" aria-label={storefrontName + ' home'}>re<em>style</em><sup>AI</sup></a>
+    <nav className={open ? 'site-nav open' : 'site-nav'} aria-label="Main">
+      {links.map(([href, label, current]) => <a key={href} href={href} aria-current={current ? 'page' : undefined} onClick={() => setOpen(false)}>{label}</a>)}
+    </nav>
+    <div className="site-actions">
+      <a href="/wishlist" aria-label={'Wishlist, ' + liked.length + ' items'}><Heart size={20}/></a>
+      <a href="/cart" aria-label={'Shopping bag, ' + cart.length + ' items'}><ShoppingBag size={20}/>{cart.length > 0 && <span>{cart.length}</span>}</a>
+      <button type="button" className="site-menu" aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open} onClick={() => setOpen(!open)}>{open ? <X size={23}/> : <Menu size={23}/>}</button>
+    </div>
+  </header>;
+}
+
+function Home({ items, card }) {
+  const focus = items.find(item => item.id === 'p0') || items[0] || showcase[0];
+  const side = items.find(item => item.id === 'p7' && item.id !== focus.id) || items.find(item => item.id !== focus.id);
+  const featured = ['p0', 'p7', 'p9', 'p6'].map(id => items.find(item => item.id === id)).filter(Boolean);
+  return <>
+    <section className="showcase-hero">
+      <motion.div className="showcase-intro" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .55 }}>
+        <p className="eyebrow">The pre-loved collection</p>
+        <h1>Good pieces.<br/><em>New stories.</em></h1>
+        <p className="showcase-description">Shop curated secondhand fashion and see a piece on your own photo before you decide.</p>
+        <div className="showcase-cta">
+          <a className="pill" href="/shop">Shop the collection <ArrowUpRight size={18}/></a>
+          <a className="plain" href="/studio">ReStyle it <Sparkles size={17}/></a>
+        </div>
+      </motion.div>
+      <div className="showcase-scene">
+        <span className="showcase-orbit one" aria-hidden="true"/><span className="showcase-orbit two" aria-hidden="true"/>
+        <a className="showcase-photo main" href={canTryOn(focus) ? tryOnPath(focus) : '/shop'}><ProductImage item={focus} priority/><span>{focus.name} <ArrowUpRight size={16}/></span></a>
+        {side && <a className="showcase-photo secondary" href={canTryOn(side) ? tryOnPath(side) : '/shop'}><ProductImage item={side} priority/><span>{side.name}</span></a>}
+      </div>
+    </section>
+    <section className="section featured-collection">
+      <div className="collection-heading"><h2>From the <em>collection.</em></h2><a className="plain" href="/shop">View all pieces <ArrowRight size={17}/></a></div>
+      <div className="shop-grid">{(featured.length ? featured : items.slice(0, 4)).map(card)}</div>
+    </section>
+  </>;
+}
+
+function Footer() {
+  return <footer className="site-footer">
+    <div><a className="site-wordmark" href="/">re<em>style</em><sup>AI</sup></a><p>Pre-loved fashion and photo try-on.</p></div>
+    <div className="site-footer-links"><a href="/shop">Shop</a><a href="/studio">ReStyle it</a><a href="/admin">Sales presentation</a><a href="/account">Account</a><a href="/orders">Orders</a></div>
+  </footer>;
+}
+
+function App() {
+  const commerce = useCommerce();
+  const [cart, setCart] = useStoredState('rs-cart', []);
+  const [liked, setLiked] = useStoredState('rs-liked', []);
+  const [category, setCategory] = useState('All');
+  const [search, setSearch] = useState('');
+  const [toast, setToast] = useState('');
+  const remote = commerce.remote?.filter(product => product.active !== false && !retired(product));
+  const cached = stored('rs-products', []);
+  const savedProducts = Array.isArray(cached) ? cached.filter(product => product && !retired(product)).map(updateShowcaseProduct).filter(Boolean) : [];
+  const items = remote?.length ? remote : [...new Map([...guestCatalog, ...savedProducts.filter(item => !guestCatalog.some(product => product.id === item.id))].map(item => [item.id, item])).values()];
+  const galleryItems = items.filter(item =>
+    (page === 'wishlist' ? liked.includes(item.id) : category === 'All' || item.category === category) &&
+    [item.name, item.category, item.color, item.style].join(' ').toLowerCase().includes(search.trim().toLowerCase())
+  );
+  const bag = cart.filter(Boolean).map(item => items.find(product => product.id === item.id) || item);
+  const allBagItemsLive = Boolean(remote?.length && bag.every(item => remote.some(product => product.id === item.id)));
+  const selectedTryOnItems = bag.filter(item => items.some(product => product.id === item.id));
+
+  useEffect(() => {
+    if (pathname === 'avatar') window.location.replace('/studio');
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(''), 2600);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  function add(item) {
+    if (item.stock === 0 || item.pricePending || !(Number(item.price) > 0)) return;
+    if (cart.some(product => product?.id === item.id)) return setToast('Already in your bag');
+    setCart(old => [...old, item]);
+    setToast(item.name + ' added to your bag');
+  }
+
+  function favorite(item) {
+    setLiked(old => old.includes(item.id) ? old.filter(id => id !== item.id) : [...old, item.id]);
+  }
+
+  const card = item => <ProductCard key={item.id} item={item} liked={liked.includes(item.id)} onFavorite={favorite} onAdd={add}/>;
+  return <MotionConfig reducedMotion="user">
+    <Header cart={bag} liked={liked} storefrontName="ReStyle AI"/>
+    <main className={'page-' + page}>
+      {page === 'home' && <Home items={items} card={card}/>}
+      {['shop', 'wishlist'].includes(page) && <section className="section shop-section">
+        <p className="eyebrow">The pre-loved collection</p>
+        <h2>{page === 'shop' ? <>Find your next <em>favorite.</em></> : <>Your <em>favourites.</em></>}</h2>
+        {page === 'shop' && <div className="shop-tools">
+          <div className="categories" aria-label="Product category">{categories.filter(value => value === 'All' || items.some(item => item.category === value)).map(value => <button key={value} type="button" aria-pressed={category === value} className={category === value ? 'active' : ''} onClick={() => setCategory(value)}>{value}</button>)}</div>
+          <label className="search"><Search size={17}/><input type="search" aria-label="Search products" placeholder="Search the collection" value={search} onChange={event => setSearch(event.target.value)}/></label>
+        </div>}
+        {galleryItems.length ? <div className="shop-grid">{galleryItems.map(card)}</div> : <p className="sub">{page === 'wishlist' ? 'Your wishlist is empty.' : 'No products match your search.'}</p>}
+      </section>}
+      {['studio', 'real-tryon'].includes(page) && <RealTryOn items={items} cart={selectedTryOnItems}/>}
+      {page === 'cart' && <section className="section"><h2>Your shopping <em>bag.</em></h2>
+        {!bag.length ? <div className="empty"><ShoppingBag size={36}/><h3>Your bag is empty.</h3><a className="pill" href="/shop">Explore the collection</a></div> :
+          <div className="cart-layout"><div>{bag.map(item => <div className="cart-row" key={item.id}><ProductImage item={item}/>
+            <div><small>{item.category}</small><h3>{item.name}</h3><b>{money(item.price)}</b></div>
+            <button type="button" aria-label={'Remove ' + item.name} onClick={() => setCart(old => old.filter(product => product?.id !== item.id))}><Trash2 size={19}/></button>
+          </div>)}</div><div className="summary"><h3>Order summary</h3><p>{bag.length} items</p><h2>{money(bag.reduce((sum, item) => sum + Number(item.price), 0))}</h2>
+            <a className="pill wide" href="/checkout">Proceed to checkout <ArrowRight size={17}/></a></div></div>}
+      </section>}
+      {page === 'checkout' && <section className="section"><h2>Secure <em>checkout.</em></h2>
+        <CheckoutPanel cart={bag} user={commerce.user} inventoryReady={allBagItemsLive} onMessage={setToast}
+          onDone={() => { localStorage.setItem('rs-cart', '[]'); window.location.assign('/orders'); }}/></section>}
+      {page === 'account' && <section className="section"><h2>Your <em>account.</em></h2><AuthPanel user={commerce.user} onMessage={setToast}/>{commerce.user && <a className="plain" href="/orders">View orders <ArrowRight size={17}/></a>}</section>}
+      {page === 'orders' && <section className="section"><h2>Your <em>orders.</em></h2><OrdersPanel user={commerce.user}/>{!commerce.user && <a className="plain" href="/account">Open account <ArrowRight size={17}/></a>}</section>}
+      {adminPage && <Suspense fallback={<p className="section" role="status">Loading the dashboard…</p>}>{privateAdmin
+        ? <AdminWorkspace user={commerce.user} items={items} initialTab={page === 'admin' ? 'business' : page} onMessage={setToast} renderLab={() => <CatalogLab items={items}/>}/>
+        : <BusinessDashboard presentation/>}</Suspense>}
+    </main>
+    <Footer/>
+    {toast && <div className="toast" role="status"><Check size={18}/>{toast}</div>}
+  </MotionConfig>;
+}
+
 createRoot(document.getElementById('root')).render(<App/>);

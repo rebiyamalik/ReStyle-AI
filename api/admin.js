@@ -1,12 +1,13 @@
 import {app,verify,fail} from './_firebase.js';
-const categories=['Blazers','Dresses','Trousers','Pants','Tops','Shirts','Jewellery','Accessories'];
+import {categories as productCategories} from '../src/catalog.js';
+const categories=productCategories.slice(1);
 const styles=['Casual','Formal','Elegant','Vintage','Streetwear','Minimalist'];
 const allowedStatus={Placed:['Confirmed','Cancelled'],Confirmed:['Dispatched','Cancelled'],Dispatched:['Delivered','Cancelled'],Delivered:['Returned'],Cancelled:[],Returned:[]};
 const validMoney=n=>Number.isSafeInteger(n)&&n>=0&&n<=100000000;
-function cleanOrder(d){const{shipping,...rest}=d;return rest}
 export default async function handler(req,res){
 try{
  await verify(req,true);
+ res.setHeader('Cache-Control','private, no-store');
  const db=app().firestore();
  if(req.method==='GET'){
    const snap=await db.collection('orders').orderBy('createdAt','desc').limit(200).get();
@@ -46,6 +47,7 @@ try{
    }
    const update={status,updatedAt:app().firestore.FieldValue.serverTimestamp()};
    if(status==='Delivered')update.deliveredAt=app().firestore.FieldValue.serverTimestamp();
+   if(restore)update.closedAt=app().firestore.FieldValue.serverTimestamp();
    tx.update(ref,update);
   });
   return res.json({success:true});

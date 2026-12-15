@@ -25,7 +25,7 @@ const productPhotos = {
   p13: { image: '/try-on/leather-jacket.jpg', category: 'Jackets', tryOnPhotoType: 'flat-lay' }
 };
 
-export const products = existing.map(product => ({ ...product, ...productPhotos[product.id] }));
+export const products = existing.map(product => ({ ...product, ...productPhotos[product.id], displayImage: `/catalog/${product.id}.webp` }));
 
 export function updateShowcaseProduct(product) {
   // Older browsers cached sample products with paths for files that were never shipped.
