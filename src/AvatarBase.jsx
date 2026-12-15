@@ -4,7 +4,7 @@ export const skinOptions=[{name:'Porcelain',hex:'#f3d5c5'},{name:'Fair',hex:'#e5
 export const bodyOptions={
 Women:[{name:'Petite',s:.88,w:.86,h:.87,t:.94},{name:'Slim',s:.93,w:.82,h:.91,t:1},{name:'Regular',s:1,w:1,h:1,t:1},{name:'Curvy',s:1.04,w:.91,h:1.23,t:1},{name:'Plus',s:1.19,w:1.31,h:1.33,t:1},{name:'Tall',s:1,w:.94,h:1,t:1.07}],
 Men:[{name:'Slim',s:.88,w:.86,h:.89,t:1},{name:'Regular',s:1,w:1,h:1,t:1},{name:'Athletic',s:1.24,w:.84,h:1,t:1},{name:'Broad',s:1.3,w:1.15,h:1.13,t:1},{name:'Plus',s:1.24,w:1.36,h:1.28,t:1},{name:'Tall',s:1.06,w:1,h:1,t:1.08}]};
-export const garmentType=p=>!p?null:p.category==='Blazers'?'outer':(['Shirts','Tops'].includes(p.category)?'top':(['Trousers','Pants'].includes(p.category)?'bottom':p.category==='Dresses'?'dress':p.category==='Jewellery'?'jewellery':'bag'));
+export const garmentType=p=>!p?null:['Blazers','Jackets'].includes(p.category)?'outer':(['Shirts','Tops'].includes(p.category)?'top':(['Trousers','Pants'].includes(p.category)?'bottom':p.category==='Dresses'?'dress':p.category==='Jewellery'?'jewellery':'bag'));
 const palette={Beige:'#b9a08b',Black:'#2e2d36',Blue:'#577c9d',Gold:'#d8b467',Brown:'#7f5843',White:'#ebe9e3',Cream:'#ddd0b6',Pink:'#cb91a5',Green:'#67806e'};
 const colour=p=>palette[p?.color]||'#a47d83';
 function AnimatedLayer({item,children,delay=0}){return item?<motion.g key={item.id} initial={{opacity:0,y:-95,rotate:-7,scale:.9}} animate={{opacity:1,y:0,rotate:0,scale:1}} exit={{opacity:0,y:90,scale:.85}} transition={{type:'spring',stiffness:175,damping:23,delay}} style={{transformOrigin:'180px 280px'}}>{children}</motion.g>:null}

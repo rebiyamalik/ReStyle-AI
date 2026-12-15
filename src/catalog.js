@@ -1,4 +1,4 @@
-// Showcase catalogue. Prices for newly supplied photos require owner confirmation.
+// Showcase catalogue. Live inventory is managed in Firestore.
 const existing=[
 ['Vintage Beige Blazer','Blazers',1890,'Beige','Formal','Women','1591047139829-d91aecb6caea'],
 ['Golden Hour Earrings','Jewellery',490,'Gold','Elegant','Unisex','1535632066927-ab7c9ab60908'],
@@ -17,18 +17,25 @@ null, // Former Midnight Slip Dress intentionally removed; retain stable product
 ['Rose Gold Bracelet','Jewellery',590,'Gold','Elegant','Women','1573408301185-9146fe634ad0']
 ].map((x,i)=>x?{id:'p'+i,name:x[0],category:x[1],price:x[2],color:x[3],style:x[4],gender:x[5],image:'https://images.unsplash.com/photo-'+x[6]+'?w=850&q=85',stock:1,condition:'Excellent'}:null).filter(Boolean);
 
-const ownerUploads=[
-{ id:'own-mens-jeans',name:'Men’s Classic Blue Jeans',category:'Pants',gender:'Men',color:'Blue',style:'Casual',image:'/products/men-blue-jeans.webp',description:'Straight-leg blue denim photographed on a model.'},
-{ id:'own-mens-jacket',name:'Men’s Charcoal Zip Jacket',category:'Blazers',gender:'Men',color:'Black',style:'Minimalist',image:'/products/men-charcoal-jacket.webp',description:'Charcoal outerwear photographed in an editorial outfit.'},
-{ id:'own-kundan-set',name:'Gold Kundan Statement Jewellery',category:'Jewellery',gender:'Women',color:'Gold',style:'Elegant',image:'/products/kundan-statement-set.webp',description:'Gold-tone statement necklace and earrings.'},
-{ id:'own-bridal-set',name:'Gold Bridal Jewellery Set',category:'Jewellery',gender:'Women',color:'Gold',style:'Formal',image:'/products/bridal-jewellery-set.webp',description:'Formal gold-tone jewellery set including earrings.'},
-{ id:'own-wide-leg-denim',name:'Women’s Wide-Leg Denim Jeans',category:'Pants',gender:'Women',color:'Blue',style:'Streetwear',image:'/products/women-wide-leg-denim.webp',description:'Relaxed high-waist wide-leg jeans.'},
-{ id:'own-embroidered-jeans',name:'Embroidered Wide-Leg Jeans',category:'Pants',gender:'Women',color:'Blue',style:'Casual',image:'/products/embroidered-wide-leg-jeans.webp',description:'Wide-leg denim featuring colourful embroidery.'},
-{ id:'own-black-heels',name:'Black Patent Stiletto Heels',category:'Footwear',gender:'Women',color:'Black',style:'Elegant',image:'/products/black-patent-heels.webp',description:'Black glossy pointed-toe high heels.'},
-{ id:'own-gold-heels',name:'Gold Metallic Stiletto Heels',category:'Footwear',gender:'Women',color:'Gold',style:'Elegant',image:'/products/gold-metallic-heels.webp',description:'Metallic gold pointed-toe high heels.'}
-].map(p=>({...p,price:0,pricePending:true,stock:1,condition:'Price awaiting confirmation',sample:false}));
+const productPhotos = {
+  p0: { image: '/try-on/terracotta-bomber.jpg', name: 'Terracotta Bomber Jacket', category: 'Jackets', color: 'Brown', tryOnPhotoType: 'flat-lay' },
+  p7: { image: '/try-on/cream-knit.jpg', tryOnPhotoType: 'flat-lay' },
+  p8: { image: '/try-on/pale-blue-shirt.webp', name: 'Pale Blue Shirt & Tie', color: 'Blue', tryOnPhotoType: 'flat-lay' },
+  p9: { image: '/try-on/blue-blazer.jpg', name: 'Blue Tailored Blazer', color: 'Blue', tryOnPhotoType: 'model' },
+  p13: { image: '/try-on/leather-jacket.jpg', category: 'Jackets', tryOnPhotoType: 'flat-lay' }
+};
 
-export const products=[...existing,...ownerUploads];
-export const categories=['All','Blazers','Dresses','Trousers','Pants','Tops','Shirts','Jewellery','Footwear','Accessories'];
+export const products = existing.map(product => ({ ...product, ...productPhotos[product.id] }));
+
+export function updateShowcaseProduct(product) {
+  // Older browsers cached sample products with paths for files that were never shipped.
+  if (product.pricePending && product.id?.startsWith('own-') && product.image?.startsWith('/products/')) return null;
+  const old = existing.find(item => item.id === product.id);
+  const update = productPhotos[product.id];
+  if (!update || product.image !== old?.image || product.name !== old.name) return product;
+  return { ...product, ...update };
+}
+
+export const categories=['All','Blazers','Dresses','Trousers','Pants','Tops','Shirts','Jewellery','Footwear','Accessories','Jackets'];
 export const styles=['Casual','Formal','Elegant','Vintage','Streetwear','Minimalist'];
 export const money=n=>Number(n)>0?'Rs. '+Number(n).toLocaleString('en-PK'):'Price to be confirmed';

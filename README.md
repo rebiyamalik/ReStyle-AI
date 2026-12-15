@@ -5,6 +5,7 @@ ReStyle AI is a React/Vite website combining an animated thrift shop, a mathemat
 ## Competition links
 
 - **Shop:** /shop
+- **Photo try-on:** /studio (also /real-tryon)
 - **MATH 461 Campus:** /campus
 - **Advanced Math Campus:** /math-campus
 - **Business Intelligence (demo):** /admin
@@ -47,18 +48,26 @@ The customer may order only while signed in and only for products existing in th
 - `src/Campus.jsx` and `src/campus/MathCampus.jsx` contain course concepts, interactive 2D and 3D experiments, held-out model evaluation, model comparisons, 34 assessment questions, Python examples and datasets.
 - `src/commerce/analytics.js` implements transparent business calculations and demonstration sales analytics.
 - Model examples are educational. The forecast uses a simplistic linear trend and may not account for seasonal effects. Small synthetic datasets cannot establish commercial predictive accuracy.
-- Optional real image try-on depends on an external hosted model and GPU availability; results are not guaranteed.
+## Photo try-on
+
+Choose one of the two repository references or upload a front-facing person photo, then choose a shop product or upload a garment photo. The studio sends both photos directly to the [official FASHN VTON v1.5 Space](https://huggingface.co/spaces/fashn-ai/fashn-vton-1.5) when you generate. ReStyle does not store the uploads in Firebase. The model receives its `tops` category for shirts, tops, jackets and blazers. Use a single garment photographed on its own or worn by a model, and select the matching photo type. Output is a visual simulation and can change the garment's shape, colors, and details.
+
+The former IDM-VTON setup relied on anonymous shared GPU capacity, passed a nested editor input through the client, and could mistake a generic URL in the response for a valid result. Several demo products referenced missing files and one bundled JPEG had corrupt scan data. The original reference bytes are still in `src/referenceModels.js`. The studio displays a losslessly saved PNG of the intact upper portion of the female reference. The local sample garment photos derive from the existing Unsplash catalog images. The folded shirt photo is cropped to a single shirt and tie. Items with missing placeholder assets are removed from the demo catalog, while Firestore inventory continues to load through the existing integration.
+
+Both [IDM-VTON](https://huggingface.co/spaces/yisol/IDM-VTON) and the FASHN showcase run on [Hugging Face ZeroGPU](https://huggingface.co/docs/hub/spaces-zerogpu). Live requests succeeded when capacity was available. The FASHN queue also returned an explicit anonymous quota-exhausted error. Signing in on Hugging Face gives access to the account's free allowance on its demo page. ReStyle's public integration is anonymous and has no API credential or paid fallback. For a presentation, **View a saved AI example** opens a previously generated IDM-VTON result using the male reference and Terracotta Bomber Jacket. It is available when the shared GPU is full and is labeled as a saved example.
+
+[FASHN's Apache-2.0 implementation and checkpoints](https://github.com/fashn-AI/fashn-vton-1.5) can run without a subscription on an existing compatible GPU. Follow its weight download and local inference instructions to run the same model with `category="tops"`. Its weights require roughly 2 GB of downloads, plus pose and parser dependencies. CPU inference is supported upstream with float32, but its interactive latency was not verified here. The Vercel deployment serves the storefront and API routes. Inference runs on Hugging Face, and no dependable, unlimited free public GPU endpoint was verified.
 
 ## Run and test
 
 ```bash
-npm install
+npm ci
 npm test
 npm run dev
 npm run build
 ```
 
-Automated tests in `tests/` cover core campus algorithms and business analytics calculations. End-to-end live order tests require a configured private backend.
+Automated tests in `tests/` cover core campus algorithms, business analytics calculations and the try-on input and output contract. End-to-end live order tests require a configured private backend.
 
 ## Academic integrity
 

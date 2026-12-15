@@ -1,104 +1,195 @@
-import React,{useMemo,useState} from 'react';
-import {Sparkles,Upload,ExternalLink,Download,Shirt} from 'lucide-react';
-import {money} from './catalog';
-import {DEFAULT_MODELS} from './referenceModels';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Download, ExternalLink, LoaderCircle, Shirt, Sparkles, Upload } from 'lucide-react';
+import { money } from './catalog';
+import { DEFAULT_MODELS } from './referenceModels';
+import { canTryOn, generateTryOn, MODEL_PAGE, validatePhoto } from './tryOnService';
 
-const SPACE='yisol/IDM-VTON';
-const SPACE_URL='https://huggingface.co/spaces/yisol/IDM-VTON';
-const SUPPORTED=new Set(['Blazers','Tops','Shirts']);
-function resultUrl(value){
- if(typeof value==='string'&&/^https?:\/\//.test(value))return value;
- if(value?.url)return value.url;
- if(Array.isArray(value))return value.map(resultUrl).find(Boolean);
- if(value?.data)return resultUrl(value.data);
- return null;
+const REFERENCES = { Women: '/try-on/women-reference.png', Men: DEFAULT_MODELS.Men };
+const ACCEPTED_PHOTOS = 'image/jpeg,image/png,image/webp';
+const GENERATION_TIMEOUT = 150_000;
+
+function usePhotoUrl(file) {
+  const [preview, setPreview] = useState(null);
+  useEffect(() => {
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    setPreview({ file, url });
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+  return file && preview?.file === file ? preview.url : '';
 }
-async function asBlob(source){
- if(source instanceof Blob)return source;
- const response=await fetch(source);
- if(!response.ok)throw new Error('The selected image could not be downloaded ('+response.status+').');
- return response.blob();
+
+function PhotoUpload({ children, onChange }) {
+  return <label className="realtry-upload">
+    <Upload size={17} aria-hidden="true" /> {children}
+    <input type="file" accept={ACCEPTED_PHOTOS} onChange={event => {
+      const file = event.currentTarget.files?.[0];
+      event.currentTarget.value = '';
+      if (file) onChange(file);
+    }} />
+  </label>;
 }
-export default function RealTryOn({items=[],cart=[]}){
- const [gender,setGender]=useState('Women');
- const [personFile,setPersonFile]=useState(null);
- const [personURL,setPersonURL]=useState(DEFAULT_MODELS.Women);
- const [garmentFile,setGarmentFile]=useState(null);
- const [garmentURL,setGarmentURL]=useState('');
- const [chosen,setChosen]=useState(null);
- const [result,setResult]=useState('');
- const [error,setError]=useState('');
- const [busy,setBusy]=useState(false);
- const [status,setStatus]=useState('');
- const garments=useMemo(()=>[...new Map([...cart,...items].filter(p=>p&&SUPPORTED.has(p.category)&&!(typeof p.image==='string'&&p.image.startsWith('/products/'))).map(p=>[p.id,p])).values()],[cart,items]);
- const active=garments.find(p=>p.id===chosen)||garments[0];
- function resetPerson(g){
-  setGender(g);setPersonFile(null);setPersonURL(DEFAULT_MODELS[g]);setResult('');setError('');
- }
- function uploadPerson(e){
-  const file=e.target.files?.[0];if(!file)return;
-  if(!file.type.startsWith('image/')||file.size>8*1024*1024){setError('Choose a JPG, PNG or WebP person photo under 8 MB.');return}
-  setPersonFile(file);setPersonURL(URL.createObjectURL(file));setResult('');setError('');
- }
- function uploadGarment(e){
-  const file=e.target.files?.[0];if(!file)return;
-  if(!file.type.startsWith('image/')||file.size>8*1024*1024){setError('Choose a garment image under 8 MB.');return}
-  setGarmentFile(file);setGarmentURL(URL.createObjectURL(file));setResult('');setError('');
- }
- async function generate(){
-  if(!active){setError('Select a shirt, top or blazer first.');return}
-  if(!personURL){setError('Select a person photograph first.');return}
-  setBusy(true);setError('');setResult('');setStatus('Preparing your person and product images…');
-  try{
-   const {Client,handle_file}=await import('@gradio/client');
-   const person=await asBlob(personFile||personURL);
-   const garment=await asBlob(garmentFile||active.image);
-   setStatus('Connecting to free AI try-on GPU…');
-   const client=await Promise.race([Client.connect(SPACE),new Promise((_,reject)=>setTimeout(()=>reject(new Error('The free AI service did not respond.')),20000))]);
-   setStatus('Generating a naturally worn outfit from both photographs…');
-   const request=client.predict('/tryon',[{background:handle_file(person),layers:[],composite:null},handle_file(garment),active.name,true,false,30,42]);
-   const response=await Promise.race([request,new Promise((_,reject)=>setTimeout(()=>reject(new Error('The free AI service timed out.')),120000))]);
-   const image=resultUrl(response?.data?.[0]??response?.data??response);
-   if(!image)throw new Error('The try-on service returned no image.');
-   setResult(image);setStatus('Generated AI outfit. Visual simulation only; fit and sizing are not guaranteed.');
-  }catch(e){
-   const message=String(e?.message||e);
-   if(/quota|zerogpu|zero gpu|gpu|capacity|rate.limit|too many requests|503|timed out|did not respond/i.test(message)){
-    setError('The external free GPU is unavailable or its usage quota is exhausted. A realistic try-on cannot be generated without available AI computing capacity. You can try again when the service is available.');
-   }else setError('AI try-on could not complete: '+message.slice(0,210));
-   setStatus('');
-  }finally{setBusy(false)}
- }
- return <section className="section realistic-tryon">
-  <p className="eyebrow">REALISTIC AI TRY-ON · SUPPORTED GARMENTS ONLY</p>
-  <h2>See it on a <em>real human.</em></h2>
-  <p className="sub">Choose one of your real reference models or upload a person photograph. Only shirts, tops and blazers appear in this studio because the available free AI model is designed primarily for upper-body clothing. No artificial 2D overlays or painting tools are shown.</p>
-  <div className="realtry-grid">
-   <aside className="realtry-person">
-    <p className="eyebrow">01 / CHOOSE A PERSON</p><h3>Who's wearing it?</h3>
-    <div className="realtry-genders">{['Women','Men'].map(g=><button key={g} className={gender===g?'active':''} onClick={()=>resetPerson(g)}>{g}</button>)}</div>
-    <div className="realtry-photo"><img src={personURL} alt="Selected reference person"/></div>
-    <label className="realtry-upload"><Upload size={18}/> Upload a different person<input type="file" accept="image/png,image/jpeg,image/webp" onChange={uploadPerson}/></label>
-    {personFile&&<button className="plain" onClick={()=>resetPerson(gender)}>Use original reference model</button>}
-    <p className="sub">Use a full-body, front-facing photo you have permission to use. Your photo is sent to Hugging Face only if you generate a try-on.</p>
-   </aside>
-   <aside className="realtry-garment">
-    <p className="eyebrow">02 / SELECT A COMPATIBLE PRODUCT</p><h3>Shirts, tops & blazers</h3>
-    <div className="realtry-items">{garments.map(p=><button key={p.id} className={active?.id===p.id?'active':''} onClick={()=>{setChosen(p.id);setGarmentFile(null);setGarmentURL('');setError('');setResult('')}}><img src={p.image} alt={p.name}/><span><b>{p.name}</b><small>{p.category} · {money(p.price)}</small></span></button>)}</div>
-    <label className="realtry-upload"><Upload size={17}/> Upload an exact garment photograph<input type="file" accept="image/png,image/jpeg,image/webp" onChange={uploadGarment}/></label>
-    {garmentFile&&<div className="realtry-garment-upload"><img src={garmentURL} alt="Uploaded clothing"/><span>Using uploaded garment <button onClick={()=>{setGarmentFile(null);setGarmentURL('')}}>Remove</button></span></div>}
-    <button className="pill wide" disabled={busy||!active} onClick={generate}><Sparkles size={17}/>{busy?'Generating…':'Generate realistic AI try-on'}</button>
-    <p className="sub">Dresses, jeans, trousers, jewellery, shoes and other accessories are intentionally excluded from try-on. They remain available for shopping. Products whose photos have not been uploaded to the website are temporarily hidden from the try-on list. You can still choose a supported listed garment and upload its exact photo above.</p>
-   </aside>
-   <div className="realtry-result">
-    <p className="eyebrow">03 / GENERATED IMAGE</p><h3>{result?'Your generated outfit':'Realistic output appears here'}</h3>
-    <div className="realtry-canvas">{result?<img src={result} alt="AI-generated human wearing the selected garment"/>:<div><Shirt size={50}/><p>{busy?'AI is processing your photographs…':'Choose a person and a supported garment, then generate.'}</p></div>}</div>
-    {busy&&<p role="status" className="realtry-status">{status}</p>}
-    {result&&<><p className="sub">{status}</p><a className="pill" href={result} target="_blank" rel="noreferrer"><Download size={16}/> Open generated image</a></>}
-    {error&&<div className="realtry-error" role="alert">{error}</div>}
-    <a className="realtry-source" href={SPACE_URL} target="_blank" rel="noopener noreferrer">Check external IDM-VTON service <ExternalLink size={14}/></a>
-    <p className="sub">This free AI service has limited ZeroGPU quota. It may be unavailable; naturally worn generation cannot be guaranteed without available inference capacity. Results are only a visual style simulation, not a measurement of clothing fit.</p>
-   </div>
-  </div>
- </section>
+
+export default function RealTryOn({ items = [], cart = [] }) {
+  const [reference, setReference] = useState('Women');
+  const [personFile, setPersonFile] = useState(null);
+  const [garmentFile, setGarmentFile] = useState(null);
+  const [photoTypeOverride, setPhotoTypeOverride] = useState(null);
+  const [chosen, setChosen] = useState(() => new URLSearchParams(window.location.search).get('product'));
+  const [broken, setBroken] = useState(() => new Set());
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState('');
+  const [showExample, setShowExample] = useState(false);
+  const pending = useRef(null);
+  const personPreview = usePhotoUrl(personFile);
+  const garmentPreview = usePhotoUrl(garmentFile);
+  const resultPreview = usePhotoUrl(result?.image);
+
+  const garments = useMemo(() => {
+    const byId = new Map([...cart, ...items].filter(Boolean).map(product => [product.id, product]));
+    return [...byId.values()].filter(product => canTryOn(product) && !broken.has(product.image));
+  }, [cart, items, broken]);
+  const active = chosen === null ? garments[0] : garments.find(product => product.id === chosen);
+  const person = personFile || REFERENCES[reference];
+  const garment = garmentFile || active?.image;
+  const photoType = photoTypeOverride ?? (garmentFile ? 'flat-lay' : active?.tryOnPhotoType ?? 'flat-lay');
+  const visibleResult = result?.person === person && result?.garment === garment && result?.photoType === photoType;
+
+  useEffect(() => () => pending.current?.abort(), []);
+
+  function clearOutput() {
+    setResult(null);
+    setError('');
+    setStatus('');
+    setShowExample(false);
+  }
+
+  function selectReference(name) {
+    clearOutput();
+    setReference(name);
+    setPersonFile(null);
+  }
+
+  function selectUpload(file, setFile) {
+    clearOutput();
+    try {
+      validatePhoto(file);
+      setFile(file);
+    } catch (failure) {
+      setError(failure.message);
+    }
+  }
+
+  async function generate() {
+    if (pending.current || !garment) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    const timer = setTimeout(() => controller.abort(new DOMException('Generation timed out', 'TimeoutError')), GENERATION_TIMEOUT);
+
+    clearOutput();
+    setBusy(true);
+    try {
+      const image = await generateTryOn({ person, garment, photoType, signal: controller.signal, onStatus: setStatus });
+      setResult({ image, person, garment, photoType, label: garmentFile ? 'Uploaded garment' : active.name });
+      setStatus('');
+    } catch (failure) {
+      if (controller.signal.reason?.name === 'TimeoutError') {
+        setError('The shared GPU is taking too long. Try again in a moment.');
+        setStatus('');
+      } else if (!controller.signal.aborted) {
+        setError(failure instanceof Error ? failure.message : 'Try-on could not finish. Try again.');
+        setStatus('');
+      }
+    } finally {
+      clearTimeout(timer);
+      pending.current = null;
+      if (controller.signal.reason?.name !== 'AbortError') setBusy(false);
+    }
+  }
+
+  function stopWaiting() {
+    pending.current?.abort(new DOMException('Stopped waiting', 'CancelError'));
+    setStatus('Stopped waiting. A submitted job may still finish on Hugging Face.');
+  }
+
+  return <section className="section realistic-tryon">
+    <p className="eyebrow">VIRTUAL FITTING ROOM</p>
+    <h2>Try it on <em>in a photo.</em></h2>
+    <p className="sub">Choose a person and a shirt, top, jacket or blazer. The FASHN model generates a new photo showing how the garment might look when worn.</p>
+    <div className="realtry-grid">
+      <fieldset className="realtry-person" disabled={busy} aria-labelledby="try-person-title">
+        <h3 id="try-person-title">Choose a person</h3>
+        <div className="realtry-genders">
+          {Object.keys(REFERENCES).map(name => <button key={name} type="button"
+            className={!personFile && reference === name ? 'active' : ''}
+            aria-pressed={!personFile && reference === name}
+            onClick={() => selectReference(name)}>{name === 'Women' ? 'Female reference' : 'Male reference'}</button>)}
+        </div>
+        <div className="realtry-photo">
+          {(!personFile || personPreview) && <img src={personFile ? personPreview : person} alt={personFile ? 'Uploaded person' : reference === 'Women' ? 'Original female reference, cropped to recover the photo' : 'Original male reference'}
+            onError={() => { selectReference(reference); setError('The uploaded person photo could not be opened.'); }} />}
+        </div>
+        <PhotoUpload onChange={file => selectUpload(file, setPersonFile)}>Upload a person photo</PhotoUpload>
+        <p className="sub">Use a clear, front-facing photo you have permission to share. Generating sends both images to Hugging Face.</p>
+      </fieldset>
+
+      <fieldset className="realtry-garment" disabled={busy} aria-labelledby="try-garment-title">
+        <h3 id="try-garment-title">Choose a garment</h3>
+        {!active && <p className="sub">{chosen ? 'This product photo is unavailable. Pick another item or upload a photo.' : 'Upload a photo to try on a garment.'}</p>}
+        <div className="realtry-items">
+          {garments.map(product => {
+            const selected = !garmentFile && active?.id === product.id;
+            return <button key={product.id} type="button" className={selected ? 'active' : ''}
+              aria-pressed={selected} onClick={() => { clearOutput(); setChosen(product.id); setGarmentFile(null); setPhotoTypeOverride(null); }}>
+              <img src={product.image} alt="" onError={() => setBroken(previous => new Set([...previous, product.image]))} />
+              <span><b>{product.name}</b><small>{product.category} · {money(product.price)}</small></span>
+            </button>;
+          })}
+        </div>
+        <PhotoUpload onChange={file => { setPhotoTypeOverride(null); selectUpload(file, setGarmentFile); }}>Upload a garment photo</PhotoUpload>
+        {garmentFile && <div className="realtry-garment-upload">
+          {garmentPreview && <img src={garmentPreview} alt="Uploaded garment" onError={() => {
+            clearOutput(); setGarmentFile(null); setError('The uploaded garment photo could not be opened.');
+          }} />}
+          <button type="button" onClick={() => { clearOutput(); setGarmentFile(null); setPhotoTypeOverride(null); }}>Remove upload</button>
+        </div>}
+        {garment && <label className="realtry-photo-type">Garment photo type
+          <select value={photoType} onChange={event => { clearOutput(); setPhotoTypeOverride(event.target.value); }}>
+            <option value="flat-lay">Garment on its own</option>
+            <option value="model">Garment worn by a model</option>
+          </select>
+        </label>}
+        <button className="pill wide" type="button" disabled={!garment || busy} onClick={generate}>
+          {busy ? <LoaderCircle className="realtry-spinner" size={17} aria-hidden="true" /> : <Sparkles size={17} aria-hidden="true" />}
+          {busy ? 'Generating try-on…' : 'Generate try-on'}
+        </button>
+        <p className="sub">Use one garment per image. A clear product photo gives the model more detail to work with.</p>
+      </fieldset>
+
+      <section className="realtry-result" aria-labelledby="try-result-title">
+        <h3 id="try-result-title">{visibleResult ? 'Your generated try-on' : showExample ? 'Saved model example' : 'Your try-on result'}</h3>
+        <div className="realtry-canvas" aria-busy={busy}>
+          {visibleResult && resultPreview ? <img src={resultPreview} alt={`AI-generated try-on for ${result.label}`} />
+            : showExample ? <img src="/try-on/example-bomber.webp" alt="Saved AI-generated image of the male reference wearing the terracotta bomber jacket" />
+            : <div><Shirt size={42} aria-hidden="true" /><p>{busy ? 'A new image will appear when the model finishes.' : 'Your generated image will appear here.'}</p></div>}
+        </div>
+        <div className="realtry-status" role="status">{status}{visibleResult && 'Try-on image ready.'}</div>
+        {busy && <button className="realtry-text" type="button" onClick={stopWaiting}>Stop waiting</button>}
+        {error && <div className="realtry-error" role="alert">{error}</div>}
+        {visibleResult && resultPreview && <a className="pill" href={resultPreview} download={'restyle-try-on.' + result.image.type.split('/')[1]}>
+          <Download size={16} aria-hidden="true" /> Download image
+        </a>}
+        {showExample && <p className="sub">Previously generated with IDM-VTON using the male reference and the Terracotta Bomber Jacket.</p>}
+        {!visibleResult && !busy && <button className="realtry-text" type="button" onClick={() => setShowExample(!showExample)}>
+          {showExample ? 'Hide saved example' : 'View a saved AI example'}
+        </button>}
+        <p className="sub">Style visualization only. The result can change garment details and cannot predict fit or sizing.</p>
+        <a className="realtry-source" href={MODEL_PAGE} target="_blank" rel="noreferrer">
+          Open the Hugging Face model <ExternalLink size={14} aria-hidden="true" />
+        </a>
+      </section>
+    </div>
+  </section>;
 }

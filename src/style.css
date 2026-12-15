@@ -265,3 +265,17 @@
 .admin-workspace-body>.section{max-width:1500px;margin:auto}
 .admin-workspace-body .camp-page{min-height:0}
 @media(max-width:700px){.admin-lock-card{padding:25px}.admin-workspace-heading{flex-direction:column;align-items:flex-start;padding:35px 5%}.admin-workspace-tabs{padding:15px 5%}.admin-workspace-tabs button{font-size:11px;padding:10px 12px}}
+
+.realtry-grid>fieldset{background:#f1e9e0;border:0;margin:0;padding:25px;min-width:0}
+.realtry-grid h3{margin:0 0 20px}
+.realtry-photo img{object-fit:contain;object-position:center}
+.realtry-grid button:disabled{cursor:default;opacity:.6}
+.realtry-upload:has(input:disabled){cursor:default;opacity:.6}
+.realtry-items button{border-width:2px}
+.realtry-photo-type{display:grid;gap:4px;color:#664e59;font-size:12px}
+.realtry-photo-type select{width:100%;padding:5px;border:1px solid #dbc9be;background:#fff;color:#302a2b}
+.realtry-text{border:0;background:none;padding:4px 0;color:#793b54;text-decoration:underline;font-weight:700;font-size:12px}
+.realtry-status:empty{margin:0}
+.realtry-spinner{animation:realtry-spin 1s linear infinite}
+@keyframes realtry-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.realtry-spinner{animation:none}}
