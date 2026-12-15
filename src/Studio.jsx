@@ -1,103 +1,61 @@
 import React,{useMemo,useState} from 'react';
 import {motion,AnimatePresence} from 'framer-motion';
-import {Plus,ShoppingBag,RotateCcw,Sparkles,CheckCircle2,ChevronLeft,ChevronRight} from 'lucide-react';
+import {ShoppingBag,ChevronLeft,ChevronRight,RotateCcw,Shirt,Sparkles} from 'lucide-react';
+import AvatarBase,{bodyOptions,skinOptions,garmentType} from './AvatarBase';
 import{recommend,match}from'./ml';
 import{money,styles}from'./catalog';
 
-const WOMEN=[
-  'https://images.unsplash.com/photo-1539109136881-3be0616acf4b?w=1100&q=85',
-  'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=1100&q=85',
-  'https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1100&q=85',
-  'https://images.unsplash.com/photo-1529139574466-a303027c1d8b?w=1100&q=85'
-];
-const MEN=[
-  'https://images.unsplash.com/photo-1617127365659-c47fa864d8bc?w=1100&q=85',
-  'https://images.unsplash.com/photo-1487222477894-8943e31ef7b2?w=1100&q=85',
-  'https://images.unsplash.com/photo-1598032895397-b9472444bf93?w=1100&q=85',
-  'https://images.unsplash.com/photo-1614495039151-7cb1eb3c1f50?w=1100&q=85'
-];
-const categories={
- outer:['Blazers'],upper:['Tops','Shirts'],lower:['Trousers','Pants'],one:['Dresses'],accessory:['Accessories'],jewellery:['Jewellery']
-};
-const typeOf=p=>Object.keys(categories).find(k=>categories[k].includes(p.category))||'accessory';
-const names=['YOUR EDIT','THE EDITORIAL','THE WEEKEND','THE AFTER HOURS'];
-const descriptions=[
- 'Pieces from your actual shopping bag, with complementary additions when needed.',
- 'A thoughtfully layered look, inspired by your preferred aesthetic.',
- 'Relaxed combinations with modern versatility and repeat-wear appeal.',
- 'Statement pieces, elevated details and a different silhouette.'
-];
-function assemble(cart,suggestions,look){
-  const pinned=cart.filter(p=>p.stock!==0);
-  let result=[...pinned],taken=new Set(result.map(p=>typeOf(p)));
-  const start=look===0?0:(look-1)*2;
-  const options=[...suggestions.slice(start),...suggestions.slice(0,start)];
-  for(const p of options){
-    if(result.length>=5)break;
-    const type=typeOf(p);
-    if(taken.has(type))continue;
-    if(type==='one'&&(taken.has('upper')||taken.has('lower')))continue;
-    if((type==='upper'||type==='lower')&&taken.has('one'))continue;
-    result.push(p);taken.add(type);
-  }
-  return result;
-}
-export default function Studio({items,cart,add,go,onAddLook}){
-  const[gender,G]=useState('Women'),[style,S]=useState('Minimalist'),[budget,B]=useState(5000),[look,L]=useState(0),[picked,P]=useState(null),[modelError,E]=useState(false);
-  const choices=useMemo(()=>recommend(items,cart,style,budget,gender),[items,cart,style,budget,gender]);
-  const outfits=useMemo(()=>Array.from({length:4},(_,i)=>assemble(cart,choices,i)),[cart,choices]);
-  const selected=outfits[look]||[],base=cart[0]||selected[0];
-  const matchScore=selected.length&&base?Math.round(selected.reduce((s,p)=>s+match(p,base,style,budget),0)/selected.length):0;
-  const total=selected.reduce((s,p)=>s+Number(p.price||0),0);
-  const photo=(gender==='Women'?WOMEN:MEN)[look];
-  const active=picked?selected.find(p=>p.id===picked):null;
-  const genderFiltered=items.filter(p=>p.stock!==0&&(p.gender===gender||p.gender==='Unisex'));
-  return <section className="section newstudio">
-    <p className="eyebrow">PERSONAL FASHION INTELLIGENCE / INTERACTIVE STUDIO</p>
-    <h2>Style your <em>second story.</em></h2>
-    <p className="sub">Curate outfits from your actual cart, compare editorial style inspirations, and discover mathematically ranked combinations.</p>
-    <div className="styler-layout">
-      <aside className="styler-settings">
-        <p className="eyebrow">01 / TELL US YOUR MOOD</p>
-        <h3>Beautifully <em>you.</em></h3>
-        <label>Styling inspiration</label>
-        <div className="toggle">{['Women','Men'].map(g=><button key={g} className={gender===g?'active':''} onClick={()=>{G(g);L(0);E(false)}}>{g}</button>)}</div>
-        <label>What's the occasion?</label>
-        <div className="choices">{styles.map(s=><button key={s} className={style===s?'active':''} onClick={()=>{S(s);L(0)}}>{s}</button>)}</div>
-        <label>Budget · {money(budget)}</label>
-        <input type="range" min="500" max="10000" step="250" value={budget} onChange={e=>B(Number(e.target.value))}/>
-        <div className="styler-note"><Sparkles size={18}/><p>Outfits are ranked by product attributes, colour harmony, occasion and budget. You can save any suggested pieces to your cart.</p></div>
-        <div className="styler-wardrobe"><strong>Your bag · {cart.length} items</strong>{cart.length?<div className="mini-pieces">{cart.map(p=><img key={p.id} src={p.image} alt={p.name} title={p.name}/>)}</div>:<p>No pieces yet. Start with one item from the shop, or explore suggestions below.</p>}<button className="plain" onClick={()=>go('shop')}>Explore clothes →</button></div>
-      </aside>
-      <div className="styler-stage">
-        <div className="stage-header"><span>THE RESTYLE EDITORIAL FITTING STUDIO</span><span>LOOK 0{look+1} / 04</span></div>
-        <div className="model-stage">
-          <div className="model-backdrop"/>
-          <AnimatePresence mode="wait">
-            <motion.div key={gender+'-'+look} initial={{opacity:0,y:20,rotateY:-8,scale:.98}} animate={{opacity:1,y:0,rotateY:0,scale:1}} exit={{opacity:0,y:-15,rotateY:8,scale:.98}} transition={{duration:.55,ease:'easeOut'}} className="model-image-wrap">
-              {!modelError?<img src={photo} alt={gender+' realistic fashion-model inspiration for '+names[look]} className="model-image" onError={()=>E(true)}/>:<div className="model-fallback"><p>Fashion inspiration photo unavailable.</p><p>See the selected real product photographs alongside.</p></div>}
-            </motion.div>
-          </AnimatePresence>
-          <div className="editorial-index">RE:STYLE / 2026</div>
-          <div className="look-caption"><span>STYLE INSPIRATION</span><strong>{names[look]}</strong></div>
-          <div className="side-label">REAL MODELS · EDITORIAL REFERENCES</div>
-          <div className="stage-controls"><button onClick={()=>{L(v=>(v+3)%4);E(false);P(null)}} aria-label="Previous outfit"><ChevronLeft size={20}/></button><button onClick={()=>{L(v=>(v+1)%4);E(false);P(null)}} aria-label="Next outfit"><ChevronRight size={20}/></button></div>
-        </div>
-        <div className="stage-tabs">{names.map((n,i)=><button key={n} className={look===i?'active':''} onClick={()=>{L(i);E(false);P(null)}}>{i===0?'Your cart':'Look '+String(i).padStart(2,'0')}</button>)}</div>
-        <div className="match-overview"><div><span>STYLE COMPATIBILITY</span><strong>{matchScore}%</strong></div><div className="meter"><i style={{width:matchScore+'%'}}/></div><p>{descriptions[look]}</p></div>
-        <div className="editorial-disclaimer"><CheckCircle2 size={14}/><span>This is a genuine human-model style reference, not a generated image of that person wearing your specific cart items. Actual selected garments are shown in the outfit board.</span></div>
-      </div>
-      <aside className="styler-outfit">
-        <p className="eyebrow">02 / YOUR REAL PRODUCT BOARD</p><h3>The <em>outfit edit.</em></h3>
-        <p className="sub">These are the exact product photographs used for the recommendation.</p>
-        <div className="outfit-scroll">
-          {selected.map((p,i)=>{const inCart=cart.some(x=>x.id===p.id);return <motion.div key={p.id} layout className={'outfit-piece '+(active?.id===p.id?'selected':'')} onClick={()=>P(p.id===picked?null:p.id)}><div className="outfit-photo"><img src={p.image} alt={p.name}/></div><div className="outfit-info"><span>{typeOf(p).toUpperCase()} · {p.color}</span><b>{p.name}</b><small>{money(p.price)}{inCart?' · IN YOUR BAG':' · SUGGESTED'}</small>{!inCart&&<button onClick={e=>{e.stopPropagation();add(p)}}>+ Add piece</button>}{inCart&&<em>✓ In bag</em>}</div><span className="outfit-n">0{i+1}</span></motion.div>})}
-          {!selected.length&&<div className="styler-note">No available pieces for this selection.</div>}
-        </div>
-        <div className="outfit-total"><span>ALL PIECES</span><strong>{money(total)}</strong></div>
-        <button className="pill wide" onClick={()=>{onAddLook(selected)}}>Add this look to bag <ShoppingBag size={17}/></button>
-        <button className="plain" onClick={()=>go('shop')}>Shop the collection →</button>
-      </aside>
-    </div>
-  </section>
+const slots=['dress','top','bottom','outer','jewellery','bag'];
+const descriptions=['Style from your own cart','A refreshed outfit using intelligent product matches','A versatile second way to wear your pieces','A statement look with elevated accessories'];
+const uniqueSlot=items=>{const used=new Set();return items.filter(p=>{const t=garmentType(p);if(used.has(t)||((t==='top'||t==='bottom')&&used.has('dress'))||(t==='dress'&&(used.has('top')||used.has('bottom'))))return false;used.add(t);return true})};
+export default function Studio({items=[],cart=[],add,go,onAddLook}){
+ const[gender,G]=useState('Women'),[shape,SH]=useState('Regular'),[skin,SK]=useState('#cc9274'),[style,S]=useState('Minimalist'),[budget,B]=useState(5000),[look,L]=useState(0),[turn,R]=useState(0),[pose,PO]=useState(0),[worn,W]=useState(null);
+ const filtered=useMemo(()=>items.filter(p=>p.stock!==0&&(p.gender===gender||p.gender==='Unisex')),[items,gender]);
+ const suggested=useMemo(()=>recommend(items,cart.filter(p=>p.gender===gender||p.gender==='Unisex'),style,budget,gender),[items,cart,gender,style,budget]);
+ const base=useMemo(()=>uniqueSlot(cart.filter(p=>p.gender===gender||p.gender==='Unisex')),[cart,gender]);
+ const outfits=useMemo(()=>Array.from({length:4},(_,i)=>{
+  let selected=i===0?[...base]:[...base.filter((p,j)=>i!==3||j===0)];
+  const suggestions=[...suggested.slice(i*2),...suggested.slice(0,i*2)];
+  for(const product of suggestions){if(selected.length>=5)break;const next=uniqueSlot([...selected,product]);if(next.length>selected.length)selected=next}
+  return uniqueSlot(selected);
+ }),[base,suggested]);
+ const defaultOutfit=outfits[look]||[];
+ const outfit=useMemo(()=>worn&&worn.look===look&&worn.gender===gender?uniqueSlot(worn.items):defaultOutfit,[worn,look,gender,defaultOutfit]);
+ const selectedIds=new Set(outfit.map(x=>x.id));
+ const available=filtered.filter(p=>!selectedIds.has(p.id));
+ const toggle=p=>{const slot=garmentType(p);let previous=outfit.filter(item=>garmentType(item)!==slot);
+ if(slot==='dress')previous=previous.filter(item=>!['top','bottom'].includes(garmentType(item)));
+ if(slot==='top'||slot==='bottom')previous=previous.filter(item=>garmentType(item)!=='dress');
+ W({look,gender,items:uniqueSlot([...previous,p])})};
+ const remove=slot=>W({look,gender,items:outfit.filter(p=>garmentType(p)!==slot)});
+ const score=outfit.length?Math.round(outfit.reduce((sum,p)=>sum+match(p,outfit[0],style,budget),0)/outfit.length):0;
+ const total=outfit.reduce((sum,p)=>sum+Number(p.price||0),0);
+ const nextLook=delta=>{L(v=>(v+delta+4)%4);W(null)};
+ return <section className="section avatar-studio"><p className="eyebrow">LIVE INTERACTIVE DRESSING EXPERIENCE</p><h2>Your body. <em>Your style.</em></h2>
+ <p className="sub">Choose an avatar and dress it live with items from the thrift shop. Colour-coded garment layers are derived from product metadata, not fabricated photorealistic fitting results.</p>
+ <div className="avatar-layout">
+ <aside className="avatar-controls">
+ <p className="eyebrow">01 / MAKE IT YOURS</p><h3>The <em>avatar atelier.</em></h3>
+ <label>Model</label><div className="toggle">{['Women','Men'].map(g=><button key={g} className={gender===g?'active':''} onClick={()=>{G(g);SH(g==='Women'?'Regular':'Regular');W(null);L(0)}}>{g}</button>)}</div>
+ <label>Body silhouette</label><div className="shape-options">{bodyOptions[gender].map(o=><button key={o.name} className={shape===o.name?'active':''} onClick={()=>SH(o.name)}>{o.name}</button>)}</div>
+ <label>Skin tone</label><div className="skin-options">{skinOptions.map(s=><button key={s.name} className={skin===s.hex?'active':''} title={s.name} aria-label={'Skin tone '+s.name} style={{background:s.hex}} onClick={()=>SK(s.hex)} />)}</div><p className="skin-label">{skinOptions.find(s=>s.hex===skin)?.name}</p>
+ <label>Your aesthetic</label><div className="shape-options">{styles.map(o=><button key={o} className={style===o?'active':''} onClick={()=>{S(o);W(null)}}>{o}</button>)}</div>
+ <label>Budget · {money(budget)}</label><input type="range" min="500" max="10000" step="250" value={budget} onChange={e=>{B(+e.target.value);W(null)}}/>
+ <div className="avatar-note">Adjustable silhouettes represent styling proportions, not medical or precise body measurements. For accurate sizing, consult product measurements.</div>
+ </aside>
+ <div className="avatar-center">
+ <div className="avatar-stage-top"><span>RE:STYLE / DIGITAL FITTING ROOM</span><span>OUTFIT 0{look+1} / 04</span></div>
+ <div className="avatar-stage"><div className="avatar-backglow"/><motion.div className="avatar-render" key={gender} initial={{opacity:0,scale:.93}} animate={{opacity:1,scale:1}} transition={{duration:.6}}><AvatarBase gender={gender} bodyShape={shape} skinTone={skin} outfit={outfit} pose={pose} turn={turn}/></motion.div><div className="avatar-caption"><span>LIVE GARMENT LAYERING</span><strong>{gender==='Women'?'The Modern Muse':'The Modern Icon'}</strong></div><div className="avatar-bubble">Try your pieces on the avatar</div></div>
+ <div className="avatar-rotation"><button onClick={()=>R(t=>Math.max(-45,t-15))}><ChevronLeft size={16}/> Rotate</button><button onClick={()=>{R(0);PO(0)}}><RotateCcw size={16}/> Front</button><button onClick={()=>R(t=>Math.min(45,t+15))}>Rotate <ChevronRight size={16}/></button><button onClick={()=>PO(p=>(p+1)%3)}>Change pose <Sparkles size={15}/></button></div>
+ <div className="avatar-look-tabs">{['My cart','Look 01','Look 02','Look 03'].map((name,i)=><button key={name} className={look===i?'active':''} onClick={()=>{L(i);W(null)}}>{name}</button>)}</div>
+ <div className="compat"><span>STYLE RECOMMENDATION SCORE</span><strong>{score}%</strong></div><div className="meter"><i style={{width:score+'%'}}/></div><p className="avatar-desc">{descriptions[look]}</p>
+ </div>
+ <aside className="avatar-wardrobe"><p className="eyebrow">02 / ACTUALLY DRESS YOUR AVATAR</p><h3>Wearing <em>now.</em></h3>
+ <div className="wearing-list">{slots.map(slot=>{const p=outfit.find(x=>garmentType(x)===slot);return <div className="wearing-row" key={slot}><span>{slot==='outer'?'Blazer':slot.charAt(0).toUpperCase()+slot.slice(1)}</span>{p?<><img src={p.image} alt={p.name}/><div><b>{p.name}</b><small>{money(p.price)} · {p.color}</small></div><button title={'Remove '+p.name} onClick={()=>remove(slot)}>×</button></>:<em>Not selected</em>}</div>})}</div>
+ <div className="outfit-total"><span>OUTFIT VALUE</span><strong>{money(total)}</strong></div><button className="pill wide" onClick={()=>onAddLook(outfit)}>Add look to bag <ShoppingBag size={17}/></button>
+ <p className="eyebrow wardrobe-title">03 / TAP TO WEAR A PRODUCT</p><div className="wear-collection">{available.map(p=><motion.button initial={{opacity:0,y:18}} whileInView={{opacity:1,y:0}} whileHover={{y:-5,rotate:-1,scale:1.03}} viewport={{once:true}} key={p.id} onClick={()=>toggle(p)}><img src={p.image} alt={p.name}/><span>{p.name}</span><small>{money(p.price)}</small><b>WEAR +</b></motion.button>)}</div>
+ <button className="plain" onClick={()=>go('shop')}>Browse all products →</button>
+ </aside>
+ </div>
+ </section>
 }
