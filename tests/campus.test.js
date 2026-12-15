@@ -1,0 +1,14 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {seeded,split,knn,naiveBayes,trainLinear,cart,forest,score,centroids,pca,regressionSamples,gradientFrames,comparison} from '../src/campusEngine.js';import {manifoldData,classicalMDS,isomap,lle} from '../src/manifold.js';
+const rows=seeded(42,90,.25,'blobs');
+test('seeded data reproducible',()=>assert.deepEqual(seeded(42,15,.3),seeded(42,15,.3)));
+test('hold-out split is disjoint and complete',()=>{const {train,test}=split(rows,.25,42);assert.equal(train.length+test.length,rows.length);for(const item of test)assert.ok(!train.includes(item))});
+test('knn voting and distance',()=>{const p=knn([{x:[0,0],y:0},{x:[1,0],y:0},{x:[3,3],y:1}],[.1,.1],1);assert.equal(p.label,0)});
+test('Naive Bayes probability valid',()=>{const p=naiveBayes(rows,[0,0,0]);assert.ok(p>=0&&p<=1)});
+test('linear logistic training finite',()=>{const m=trainLinear(rows,{logistic:true,epochs:40});assert.ok(m.history.every(h=>Number.isFinite(h.loss)))});
+test('decision tree and forest produce probabilities',()=>{const a=cart(rows,3),b=forest(rows,5,3);for(const m of [a,b])assert.ok(m.predict([0,0,0])>=0&&m.predict([0,0,0])<=1)});
+test('confusion matrix counts agree',()=>{const {test:hold}=split(rows,.25,42),m=score(hold,x=>knn(rows,x,3).prob);assert.equal(m.tp+m.tn+m.fp+m.fn,hold.length)});
+test('kmeans objective falls as centroids update',()=>{const f=centroids(rows,3,10);for(let i=1;i<f.length;i++)assert.ok(f[i].inertia<=f[i-1].inertia+1e-6)});
+test('PCA explained variance is normalized',()=>{const m=pca(rows);assert.ok(Math.abs(m.explained.reduce((a,b)=>a+b,0)-1)<.02)});
+test('gradient descent reduces loss with moderate rate',()=>{const f=gradientFrames(regressionSamples(12,80,.2),.05,100);assert.ok(f.at(-1).loss<f[0].loss)});
+test('six same-split model comparisons return valid metrics',()=>{const s=split(rows,.3,21);const c=comparison(s,.3,{trees:5,depth:3,epochs:40});assert.equal(c.length,6);for(const r of c)assert.ok(r.accuracy>=0&&r.accuracy<=1)});
+test('MDS, Isomap and LLE return finite 2D coordinates',()=>{const x=manifoldData(28,42).map(r=>r.x);for(const m of [classicalMDS(x),isomap(x,7),lle(x,7)]){assert.equal(m.points.length,x.length);assert.ok(m.points.every(p=>p.length===2&&p.every(Number.isFinite)))}});
