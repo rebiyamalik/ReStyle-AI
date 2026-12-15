@@ -24,7 +24,6 @@ export default function RealTryOn({items=[],cart=[],go}){
   if(!active){E('Select a dress, jacket, top or bottom first.');return}
   if(!personFile&&!personURL){E('Choose a full-body person photo first.');return}
   if(!garmentFile && active.image?.startsWith('/')){try{const response=await fetch(active.image,{method:'HEAD',cache:'no-store'});if(!response.ok){E('This product photo has not been uploaded to the website yet. Upload the garment photograph using “Upload your own garment photo” to try this item. No painting is required.');return}}catch{E('This product photo cannot be accessed. Upload the garment photograph directly below to generate a try-on.');return}}
-  }
   B(true);E('');ST('Connecting to the shared free GPU…');
   try{
    const {Client,handle_file}=await import('@gradio/client');
