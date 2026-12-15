@@ -137,3 +137,41 @@
 .hair-colors button{border-radius:12px!important}
 .avatar-stage[style*="Midnight"] .avatar-caption strong{color:#fff}
 @media(max-width:1180px){.avatar-controls{max-height:none}}
+
+/* Real photographic AI virtual try-on */
+.realistic-tryon{max-width:1650px;padding-top:65px}
+.realistic-tryon>.sub{max-width:850px}
+.realtry-grid{display:grid;grid-template-columns:minmax(240px,.9fr) minmax(260px,1fr) minmax(320px,1.2fr);gap:18px;margin-top:32px;align-items:start}
+.realtry-grid>aside,.realtry-result{background:#f1e9e0;padding:25px;min-width:0}
+.realtry-grid h3{font:30px 'Playfair Display',serif;letter-spacing:-.035em;margin:18px 0 25px}
+.realtry-genders{display:flex;gap:8px;margin-bottom:19px}
+.realtry-genders button{border:1px solid #dbc9be;background:#fff9f3;border-radius:25px;flex:1;padding:12px;color:#664e59}
+.realtry-genders button.active{background:#76324c;color:#fff}
+.realtry-photo{height:375px;overflow:hidden;background:#e4d6ce;margin-bottom:20px}
+.realtry-photo img{width:100%;height:100%;object-fit:cover;object-position:50% 20%}
+.realtry-upload{display:flex;gap:10px;align-items:center;justify-content:center;padding:16px 13px;background:#76324c;color:white;font-size:12px;font-weight:700;text-align:center;cursor:pointer;border-radius:35px;margin:15px 0}
+.realtry-upload input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+.realtry-upload:focus-within{outline:3px solid #b891a1}
+.realtry-grid .sub{font-size:12px;color:#7b6d6a;line-height:1.9;margin:16px 0}
+.realtry-items{max-height:400px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;scrollbar-color:#c0a7af transparent}
+.realtry-items button{display:flex;text-align:left;gap:11px;padding:8px;border:1px solid #e5d5ca;background:#fffaf5;align-items:center;color:#302a2b}
+.realtry-items button.active{border:2px solid #883950}
+.realtry-items img{width:76px;height:84px;object-fit:cover;flex-shrink:0}
+.realtry-items span{display:flex;flex-direction:column;gap:8px}
+.realtry-items b{font-size:12px}
+.realtry-items small{font-size:10px;color:#86726b}
+.realtry-garment-upload{display:flex;gap:10px;padding:10px;background:#fff7ef;align-items:center;margin-bottom:12px}
+.realtry-garment-upload img{width:67px;height:72px;object-fit:cover}
+.realtry-garment-upload span{font-size:12px;line-height:1.6}
+.realtry-garment-upload button{display:block;border:0;background:none;text-decoration:underline;color:#7a304c;padding:5px 0}
+.realtry-repeat{border:1px solid #7b3950;background:#fff8ef;color:#743248;padding:12px;width:100%;margin:7px 0 18px;font-size:12px}
+.realtry-grid .pill.wide{margin:12px 0}
+.realtry-canvas{min-height:480px;background:radial-gradient(ellipse,#eee3d9,#d7c2b6);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.realtry-canvas img{width:100%;height:auto;max-height:680px;object-fit:contain}
+.realtry-canvas>div{display:flex;flex-direction:column;gap:15px;align-items:center;text-align:center;color:#8c7773;padding:25px}
+.realtry-canvas p{font-size:13px;line-height:1.7}
+.realtry-status{color:#723d54;font-size:12px;line-height:1.7;margin:18px 0}
+.realtry-error{padding:16px;margin-top:15px;background:#f8e2e3;border:1px solid #cf9d9f;font-size:12px;line-height:1.7;color:#893f44;overflow-wrap:anywhere}
+.realtry-source{display:flex;gap:8px;align-items:center;color:#793b54;font-weight:700;font-size:12px;padding:12px 0;margin-top:20px}
+@media(max-width:1120px){.realtry-grid{grid-template-columns:1fr 1fr}.realtry-result{grid-column:1/-1}.realtry-canvas{min-height:400px}}
+@media(max-width:700px){.realtry-grid{grid-template-columns:1fr}.realtry-result{grid-column:auto}.realtry-photo{height:350px}.realtry-canvas{min-height:320px}.realistic-tryon h2{font-size:42px}}
