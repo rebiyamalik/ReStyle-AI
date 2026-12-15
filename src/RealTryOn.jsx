@@ -23,6 +23,8 @@ export default function RealTryOn({items=[],cart=[],go}){
  async function run(){
   if(!active){E('Select a dress, jacket, top or bottom first.');return}
   if(!personFile&&!personURL){E('Choose a full-body person photo first.');return}
+  if(!garmentFile && active.image?.startsWith('/')){try{const response=await fetch(active.image,{method:'HEAD',cache:'no-store'});if(!response.ok){E('This product photo has not been uploaded to the website yet. Upload the garment photograph using “Upload your own garment photo” to try this item. No painting is required.');return}}catch{E('This product photo cannot be accessed. Upload the garment photograph directly below to generate a try-on.');return}}
+  }
   B(true);E('');ST('Connecting to the shared free GPU…');
   try{
    const {Client,handle_file}=await import('@gradio/client');
@@ -58,6 +60,7 @@ export default function RealTryOn({items=[],cart=[],go}){
     </aside>
     <aside className="realtry-garment"><p className="eyebrow">02 / SELECT THE EXACT PRODUCT</p><h3>What will they wear?</h3>
       <div className="realtry-items">{garments.map(p=><button key={p.id} className={active?.id===p.id?'active':''} onClick={()=>{CH(p.id);R(null);E('')}}><img src={p.image} alt={p.name}/><span><b>{p.name}</b><small>{p.category} · {money(p.price)}</small></span></button>)}</div>
+      <p className="sub">If a shop product image is missing, upload that clothing photo directly here. The model needs the actual garment image to create an outfit, not a catalogue placeholder.</p>
       <label className="realtry-upload"><Upload size={17}/> Upload your own garment photo<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{const file=e.target.files?.[0];if(file&&file.size<=8*1024*1024){GF(file);GU(URL.createObjectURL(file));R(null)}else if(file){E('Garment photo must be under 8 MB.')}}}/></label>{garmentFile&&<div className="realtry-garment-upload"><img src={garmentURL} alt="Your uploaded garment"/><span>Using your actual garment image <button onClick={()=>{GF(null);GU('')}}>Remove</button></span></div>}{result&&<button className="realtry-repeat" onClick={()=>{C(true);ST('The next generation will use this result as the person image. Select the next upper or lower garment.')}}>Use this result as the model for another garment</button>}<button className="pill wide" disabled={busy||!active} onClick={run}><Sparkles size={17}/>{busy?'AI generating…':'Generate real try-on'}</button>
       <p className="sub">No painting required — the AI automatically identifies the clothing region. Upper-body items work best. Dresses, jeans and trousers are experimental on this free model and may replace the wrong region. Generate one garment at a time. Jewellery, shoes and watches are not supported by this model.</p>
     </aside>
